@@ -1,0 +1,328 @@
+/* Google Fonts - Montserrat */
+@import url("https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap");
+
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Hide browser default password reveal icon (Edge) */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+
+@theme inline {
+  /* ========================================
+     CONNEXT Design System Tokens
+     ======================================== */
+
+  /* Typography */
+  --font-montserrat: "Montserrat", sans-serif;
+
+  /* Border Radius */
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  /* ----------------------------------------
+     Primary Colors
+     ---------------------------------------- */
+  --color-cnx-primary-dark: #004750;
+  --color-cnx-primary-light: #a3e5d9;
+
+  /* ----------------------------------------
+     Secondary Colors
+     ---------------------------------------- */
+  --color-cnx-teal: #35bead;
+  --color-cnx-gold: #998442;
+  --color-cnx-dark: #092a30;
+  --color-cnx-black: #1d1d1f;
+  --color-cnx-gray: #c7c7c7;
+  --color-cnx-gray-light: #9ca3af;
+  --color-cnx-white: #ffffff;
+
+  /* ----------------------------------------
+     Status Colors
+     ---------------------------------------- */
+  --color-cnx-success: #22c55e;
+  --color-cnx-warning: #f59e0b;
+  --color-cnx-error: #ef4444;
+
+  /* ----------------------------------------
+     Profile Card Colors
+     ---------------------------------------- */
+  --color-cnx-profile-card-start: #c4cdd3;
+  --color-cnx-profile-card-end: #b4bfc7;
+
+  /* ----------------------------------------
+     Gradient Colors
+     ---------------------------------------- */
+  /* Primary Gradient: #004750 → #A5E5D9 */
+  --color-cnx-gradient-primary-start: #004750;
+  --color-cnx-gradient-primary-end: #a5e5d9;
+
+  /* Fade Gradient: #A3E5D9 → transparent */
+  --color-cnx-gradient-fade-start: #a3e5d9;
+  --color-cnx-gradient-fade-end: transparent;
+
+  /* Page Background Gradient */
+  --color-cnx-gradient-page-start: #246a6e;
+  --color-cnx-gradient-page-end: #000000;
+
+  /* Header Gradient */
+  --color-cnx-header-start: #4d5456;
+  --color-cnx-header-end: #2e3233;
+
+  /* Sidebar Gradient */
+  --color-cnx-sidebar-start: #4d5456;
+  --color-cnx-sidebar-end: #1a1f20;
+
+  /* Card Background */
+  --color-cnx-card-start: rgba(19, 52, 56, 0.5);
+  --color-cnx-card-end: rgba(35, 37, 38, 0.5);
+
+  /* Button Gradient */
+  --color-cnx-button-start: #133d40;
+  --color-cnx-button-end: #1c4a4d;
+
+  /* Tab Active Gradient (top to bottom) */
+  --color-cnx-tab-active-start: #002f35;
+  --color-cnx-tab-active-end: #1c6267;
+
+  /* Auth Page */
+  --color-cnx-auth-card: rgba(0, 71, 80, 0.2);
+  --color-cnx-auth-input-border: #002f35;
+  --color-cnx-login-btn-start: #3b8d87;
+  --color-cnx-login-btn-end: #5bbfb6;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+:root {
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-montserrat;
+  }
+
+  /* Add cursor pointer for clickable elements */
+  button,
+  [role="button"],
+  a,
+  [type="button"],
+  [type="submit"],
+  [type="reset"] {
+    cursor: pointer;
+  }
+}
+
+/* ========================================
+   Custom Scrollbar Styles
+   ======================================== */
+
+/* Sidebar scrollbar - thin and minimal */
+.scrollbar-sidebar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(163, 229, 217, 0.3) transparent;
+}
+
+.scrollbar-sidebar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.scrollbar-sidebar::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 3px;
+}
+
+.scrollbar-sidebar::-webkit-scrollbar-thumb {
+  background: rgba(163, 229, 217, 0.3);
+  border-radius: 3px;
+  transition: background 0.2s ease;
+}
+
+.scrollbar-sidebar::-webkit-scrollbar-thumb:hover {
+  background: rgba(163, 229, 217, 0.5);
+}
+
+/* Hide scrollbar until hover */
+.scrollbar-sidebar-auto {
+  scrollbar-width: none;
+}
+
+.scrollbar-sidebar-auto::-webkit-scrollbar {
+  width: 6px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.scrollbar-sidebar-auto::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-sidebar-auto::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 3px;
+  transition: background 0.2s ease;
+}
+
+.scrollbar-sidebar-auto:hover::-webkit-scrollbar-thumb {
+  background: rgba(163, 229, 217, 0.3);
+}
+
+.scrollbar-sidebar-auto:hover::-webkit-scrollbar-thumb:hover {
+  background: rgba(163, 229, 217, 0.5);
+}
+
+/* Horizontal scrollbar - thin, teal-tinted */
+.scrollbar-horizontal {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(163, 229, 217, 0.3) transparent;
+}
+
+.scrollbar-horizontal::-webkit-scrollbar {
+  height: 6px;
+}
+
+.scrollbar-horizontal::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 3px;
+}
+
+.scrollbar-horizontal::-webkit-scrollbar-thumb {
+  background: rgba(163, 229, 217, 0.3);
+  border-radius: 3px;
+}
+
+.scrollbar-horizontal::-webkit-scrollbar-thumb:hover {
+  background: rgba(163, 229, 217, 0.5);
+}
+
+/* Hide scrollbar completely but keep scrolling */
+.scrollbar-hide {
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+.glass-gradient-border {
+  border: 1.5px solid transparent;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+
+  background:
+    linear-gradient(rgba(8, 49, 52, 0.8), rgba(4, 26, 29, 0.9)) padding-box,
+    linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.4) 0%,
+        rgba(255, 255, 255, 0.02) 45%,
+        rgba(255, 255, 255, 0.02) 55%,
+        rgba(255, 255, 255, 0.2) 100%
+      )
+      border-box;
+
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+}
