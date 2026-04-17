@@ -16,7 +16,7 @@ const emit = defineEmits<{
 
 <template>
   <div class="bg-[linear-gradient(to_right,rgba(0,47,53,1)_0%,rgba(163,229,217,0.2)_50%,rgba(0,47,53,1)_100%)] rounded-[12px] p-px">
-    <div class="relative bg-[#092a30] rounded-[11px]">
+    <div class="relative bg-cnx-input-bg rounded-[11px]">
       <select
         :value="modelValue"
         :disabled="disabled"

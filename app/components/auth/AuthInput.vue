@@ -15,6 +15,7 @@ const emit = defineEmits<{
   'update:modelValue': [value: string]
 }>()
 
+const { t } = useI18n()
 const showPassword = ref(false)
 
 const inputType = computed(() => {
@@ -29,7 +30,7 @@ const inputType = computed(() => {
   <div class="flex flex-col gap-1">
     <label class="text-white text-sm leading-[18px]">
       {{ label }}
-      <span v-if="optional" class="text-[#c7c7c7] text-[10px] italic ml-1">(optional)</span>
+      <span v-if="optional" class="text-[#c7c7c7] text-[10px] italic ml-1">{{ t('common.optional') }}</span>
     </label>
     <div class="flex flex-col gap-0.5">
       <GradientInput

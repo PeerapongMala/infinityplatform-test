@@ -3,7 +3,7 @@ definePageMeta({ layout: 'default', middleware: 'auth' })
 </script>
 
 <template>
-  <div class="min-h-[calc(100vh-64px)] bg-gradient-to-b from-cnx-dark to-[#242424] p-6 space-y-6">
+  <div class="min-h-[calc(100vh-64px)] bg-gradient-to-b from-cnx-dark to-[#242424] p-3 sm:p-4 md:p-6 space-y-4 md:space-y-6">
     <!-- Profile Header -->
     <DashboardProfileHeader />
 
@@ -16,7 +16,7 @@ definePageMeta({ layout: 'default', middleware: 'auth' })
         <DashboardPeriodsAndTrades />
       </div>
       <!-- Right Sidebar -->
-      <div class="w-full lg:w-[375px] space-y-4 flex-shrink-0">
+      <div class="w-full space-y-4 flex-shrink-0 lg:w-[250px] xl:w-[375px]">
         <DashboardBestPosition />
         <DashboardTopPositions />
         <DashboardMarketMovers />

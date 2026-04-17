@@ -12,6 +12,8 @@ interface Props {
 
 const props = defineProps<Props>()
 
+const { t } = useI18n()
+
 const emit = defineEmits<{
   close: []
   saved: []
@@ -48,37 +50,13 @@ const handleSave = async () => {
       } as ChangeAccountPasswordRequest,
     })
     if (res.result === false) {
-      error.value = res.message || 'Failed to change password'
+      error.value = res.message || t('common.genericError')
       return
     }
     emit('saved')
   }
-  catch (e: any) {
-    const data = e?.data
-    // Parse FXBO Symfony error format
-    if (data?.errors) {
-      if (Array.isArray(data.errors)) {
-        error.value = data.errors[0] || data.message || 'Failed to change password'
-      }
-      else if (data.errors?.children) {
-        const children = data.errors.children
-        for (const field in children) {
-          if (children[field]?.errors?.[0]) {
-            error.value = children[field].errors[0]
-            break
-          }
-        }
-        if (!error.value) {
-          error.value = data.message || 'Failed to change password'
-        }
-      }
-      else {
-        error.value = data.message || 'Failed to change password'
-      }
-    }
-    else {
-      error.value = data?.message || e?.message || 'Failed to change password'
-    }
+  catch {
+    error.value = t('common.genericError')
   }
   finally {
     submitting.value = false
@@ -104,7 +82,7 @@ const handleSave = async () => {
           <!-- Header -->
           <div class="flex items-center gap-6">
             <span class="flex-1 text-lg font-semibold uppercase text-[#A3E5D9]">
-              CHANGE PASSWORD
+              {{ t('account.modal.changePassword.title') }}
             </span>
             <button
               class="text-white transition-colors hover:text-white/70"
@@ -125,11 +103,11 @@ const handleSave = async () => {
             </div>
             <div class="flex flex-col gap-1">
               <div class="flex items-center gap-0.5">
-                <span class="w-[100px] text-sm font-normal text-[#9FA6B4]">Account ID</span>
+                <span class="w-[100px] text-sm font-normal text-[#9FA6B4]">{{ t('account.modal.details.accountId') }}</span>
                 <span class="text-sm font-medium text-[#A3E5D9]">{{ account.login || account.loginSid }}</span>
               </div>
               <div class="flex items-center gap-0.5">
-                <span class="w-[100px] text-sm font-normal text-[#9FA6B4]">Account type</span>
+                <span class="w-[100px] text-sm font-normal text-[#9FA6B4]">{{ t('account.form.accountType') }}</span>
                 <span class="text-sm font-medium text-[#A3E5D9]">{{ account.type?.title || '-' }}</span>
               </div>
             </div>
@@ -139,32 +117,32 @@ const handleSave = async () => {
           <div class="flex flex-col gap-4">
             <!-- Password Type -->
             <div class="flex flex-col gap-1">
-              <label class="text-sm text-white">Password Type</label>
+              <label class="text-sm text-white">{{ t('account.modal.changePassword.passwordType') }}</label>
               <div class="flex gap-4">
                 <button
                   class="flex h-10 flex-1 items-center justify-center rounded-xl border text-sm font-medium transition-colors"
-                  :class="form.passwordType === 'main' ? 'border-cnx-primary-light bg-cnx-primary-light/10 text-cnx-primary-light' : 'border-[#002F35] text-white hover:border-white/30'"
+                  :class="form.passwordType === 'main' ? 'border-cnx-primary-light bg-cnx-primary-light/10 text-cnx-primary-light' : 'border-cnx-card-border text-white hover:border-white/30'"
                   @click="form.passwordType = 'main'"
                 >
-                  Main Password
+                  {{ t('account.modal.changePassword.mainPassword') }}
                 </button>
                 <button
                   class="flex h-10 flex-1 items-center justify-center rounded-xl border text-sm font-medium transition-colors"
-                  :class="form.passwordType === 'investor' ? 'border-cnx-primary-light bg-cnx-primary-light/10 text-cnx-primary-light' : 'border-[#002F35] text-white hover:border-white/30'"
+                  :class="form.passwordType === 'investor' ? 'border-cnx-primary-light bg-cnx-primary-light/10 text-cnx-primary-light' : 'border-cnx-card-border text-white hover:border-white/30'"
                   @click="form.passwordType = 'investor'"
                 >
-                  Investor Password
+                  {{ t('account.modal.changePassword.investorPassword') }}
                 </button>
               </div>
             </div>
 
             <!-- New Password -->
             <div class="flex flex-col gap-1">
-              <label class="text-sm text-white">New Password</label>
+              <label class="text-sm text-white">{{ t('account.modal.changePassword.newPassword') }}</label>
               <GradientInput
                 v-model="form.password"
                 :type="showPassword ? 'text' : 'password'"
-                placeholder="Enter new password"
+                :placeholder="t('account.modal.changePassword.newPasswordPlaceholder')"
               >
                 <template #suffix>
                   <button
@@ -188,20 +166,20 @@ const handleSave = async () => {
           </div>
 
           <!-- Footer -->
-          <div class="flex gap-4 border-t border-[#002F35] pt-6">
+          <div class="flex gap-4 border-t border-cnx-card-border pt-6">
             <button
               class="flex h-10 flex-1 items-center justify-center rounded-xl border border-[#A3E5D9] text-sm font-semibold text-white transition-colors hover:bg-white/5"
               :disabled="submitting"
               @click="emit('close')"
             >
-              Cancel
+              {{ t('account.cancel') }}
             </button>
             <button
               class="flex h-10 flex-1 items-center justify-center rounded-xl bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end text-sm font-semibold text-white transition-all hover:brightness-110 disabled:opacity-40 disabled:hover:brightness-100"
               :disabled="!form.password || submitting"
               @click="handleSave"
             >
-              {{ submitting ? 'Saving...' : 'Change Password' }}
+              {{ submitting ? t('account.saving') : t('account.modal.changePassword.button') }}
             </button>
           </div>
         </div>

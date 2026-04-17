@@ -14,92 +14,175 @@ import {
   Users,
   CircleHelp,
 } from "lucide-vue-next";
+import { ShieldAlert } from "lucide-vue-next";
 import type { Component } from "vue";
 import connextLogo from "~/assets/images/connext-logo.png";
 import defaultAvatar from "~/assets/images/user-avatar.jpg";
 
+interface MenuChild {
+  label: string;
+  to?: string;
+  hidden?: boolean;
+}
+
 interface MenuItem {
+  key: string;
   label: string;
   icon: Component;
   to?: string;
-  children?: { label: string; to?: string }[];
+  children?: MenuChild[];
 }
 
 type MenuGroup = MenuItem[];
 
-const menuGroups: MenuGroup[] = [
+const { t } = useI18n()
+const { authFetch } = useAuthFetch()
+const { profileExtended, isKycApproved, user: profileUser } = useProfile()
+const { hasDocumentsForAccept, fetchDocuments: fetchDocsForAccept } = useCompanyDocuments()
+
+// Blocker state — disable sidebar links when blocked
+const hasBlocker = computed(() => {
+  const blockers = profileExtended.value?.blockers
+  return blockers?.hasCompanyDocumentBlockers === true ||
+    (blockers?.hasUploadConfigBlockers === true && (blockers?.uploadConfigBlockers?.length ?? 0) > 0)
+})
+
+// Not verified state — block Home (dashboard) when isVerified is false
+const isNotVerified = computed(() => profileUser.value?.isVerified === false)
+
+const allowedWhenBlocked = [
+  '/profile/questionnaire',
+  '/profile/accept-documents',
+  '/profile/two-factor-authentication',
+  '/dashboard',
+]
+
+function isBlocked(to?: string): boolean {
+  if (!to) return false
+  // Not verified → block /dashboard
+  if (isNotVerified.value && (to === '/dashboard' || to.startsWith('/dashboard/'))) return true
+  // Blocker state → block everything except allowed paths
+  if (!hasBlocker.value) return false
+  return !allowedWhenBlocked.some(p => to === p || to.startsWith(p + '/'))
+}
+
+// Popup for not verified
+const showNotVerifiedPopup = ref(false)
+
+function handleBlockedClick(to?: string) {
+  if (to && isNotVerified.value && (to === '/dashboard' || to.startsWith('/dashboard/'))) {
+    showNotVerifiedPopup.value = true
+  }
+}
+
+// Fetch menu API to check which items backend enables for this user
+const apiMenuNames = ref<Set<string>>(new Set())
+
+onMounted(async () => {
+  try {
+    const result = await authFetch<{ menu?: { children?: Array<{ name?: string; children?: unknown[] }> } }>('/client-api/menu')
+    const names = new Set<string>()
+    function walk(items: any[]) {
+      for (const item of items) {
+        if (item.name) names.add(item.name)
+        if (item.children?.length) walk(item.children)
+      }
+    }
+    walk(result?.menu?.children || [])
+    apiMenuNames.value = names
+  }
+  catch {
+    // menu not available — show default items
+  }
+
+  // Fetch company documents to check if Accept Documents link should show
+  fetchDocsForAccept().catch(() => {})
+})
+
+// Hardcoded menu with our labels — API controls show/hide for dynamic items
+const menuGroups = computed<MenuGroup[]>(() => [
   // Group 1
   [
-    { label: "Home", icon: Home, to: "/dashboard" },
+    { key: "home", label: t('sidebar.home'), icon: Home, to: "/dashboard" },
     {
-      label: "Profile",
+      key: "profile",
+      label: t('sidebar.profile'),
       icon: User,
       children: [
-        { label: "Profile", to: "/profile" },
-        { label: "Upload Document", to: "/profile/documents" },
-        { label: "My Agreement", to: "/profile/my-agreement" },
-        { label: "Two-Factor Authentication", to: "/profile/two-factor-authentication" },
+        { label: t('sidebar.profileMenu'), to: "/profile" },
+        { label: t('sidebar.acceptDocuments'), to: "/profile/accept-documents", hidden: !hasDocumentsForAccept.value },
+        { label: t('sidebar.uploadDocument'), to: "/profile/documents" },
+        { label: t('sidebar.sumsubVerification'), to: isKycApproved.value ? "/profile/sumsub-verification-level2" : "/profile/sumsub-verification", hidden: !apiMenuNames.value.has('kyc_cabinet_sum_sub_widget_item') },
+        { label: t('sidebar.myAgreement'), to: "/profile/my-agreement" },
+        { label: t('sidebar.messages'), to: "/profile/messages" },
+        { label: t('sidebar.security'), to: "/profile/two-factor-authentication" },
+        { label: t('sidebar.questionnaire'), to: "/profile/questionnaire", hidden: !apiMenuNames.value.has('Questionnaire') },
       ],
     },
     {
-      label: "Account",
+      key: "account",
+      label: t('sidebar.account'),
       icon: Wallet,
       children: [
-        { label: "Account Summary", to: "/account/summary" },
-        { label: "Open Demo Account", to: "/account/open-demo" },
-        { label: "Open Live Account", to: "/account/open-live" },
+        { label: t('sidebar.accountSummary'), to: "/account/summary" },
+        { label: t('sidebar.openDemoAccount'), to: "/account/open-demo" },
+        { label: t('sidebar.openLiveAccount'), to: "/account/open-live" },
       ],
     },
     {
-      label: "Funds",
+      key: "funds",
+      label: t('sidebar.funds'),
       icon: Banknote,
       children: [
-        { label: "Deposit", to: "/funds/deposit" },
-        { label: "Withdrawal", to: "/funds/withdraw" },
-        { label: "Transfer Funds", to: "/funds/transfer" },
-        { label: "Transaction History", to: "/funds/history" },
-        { label: "Payment Details", to: "/profile/documents?tab=payment" },
+        { label: t('sidebar.deposit'), to: "/funds/deposit" },
+        { label: t('sidebar.withdrawal'), to: "/funds/withdraw" },
+        { label: t('sidebar.transferFunds'), to: "/funds/transfer" },
+        { label: t('sidebar.transactionHistory'), to: "/funds/history" },
+        { label: t('sidebar.paymentDetails'), to: "/profile/documents?tab=payment" },
       ],
     },
   ],
   // Group 2
   [
     {
-      label: "Promotion",
+      key: "promotion",
+      label: t('sidebar.promotion'),
       icon: Gift,
-      children: [{ label: "Promotions" }],
+      children: [{ label: t('sidebar.promotions'), to: "/promotion" }],
     },
     {
-      label: "Challenge",
+      key: "challenge",
+      label: t('sidebar.challenge'),
       icon: Trophy,
-      children: [{ label: "Challenges" }],
+      children: [{ label: t('sidebar.challenges'), to: "/challenge" }],
     },
   ],
   // Group 3
   [
-    { label: "Trading Tools", icon: BarChart3 },
-    { label: "Downloads", icon: Download, to: "/downloads" },
+    { key: "tradingTools", label: t('sidebar.tradingTools'), icon: BarChart3 },
+    { key: "downloads", label: t('sidebar.downloads'), icon: Download, to: "/downloads" },
     {
-      label: "IB Menu",
+      key: "ibMenu",
+      label: t('sidebar.ibMenu'),
       icon: Users,
-      children: [{ label: "IB Dashboard" }],
+      children: [{ label: t('sidebar.ibDashboard'), to: "/ib/dashboard" }],
     },
-    { label: "Help Center", icon: CircleHelp },
+    { key: "helpCenter", label: t('sidebar.helpCenter'), icon: CircleHelp },
   ],
-];
+])
 
-// Track expanded sections
-const expandedSections = ref<Set<string>>(new Set(["Account"]));
+// Track expanded sections by stable key (not translated label)
+const expandedSections = ref<Set<string>>(new Set(["account"]));
 
-const toggleSection = (label: string) => {
-  if (expandedSections.value.has(label)) {
-    expandedSections.value.delete(label);
+const toggleSection = (key: string) => {
+  if (expandedSections.value.has(key)) {
+    expandedSections.value.delete(key);
   } else {
-    expandedSections.value.add(label);
+    expandedSections.value.add(key);
   }
 };
 
-const isExpanded = (label: string) => expandedSections.value.has(label);
+const isExpanded = (key: string) => expandedSections.value.has(key);
 
 // Sidebar state
 const { isOpen, isCollapsed, close, toggleCollapse } = useSidebar();
@@ -118,8 +201,8 @@ const isActive = (to: string | undefined) => {
   if (!to) return false
   if (to.includes('?')) {
     const [path, query] = to.split('?')
-    const [key, value] = query.split('=')
-    return route.path === path && route.query[key] === value
+    const [key, value] = (query ?? '').split('=')
+    return route.path === path && key && route.query[key] === value
   }
   return route.path === to
 }
@@ -174,9 +257,9 @@ watch(isOpen, (open) => {
           class="my-2 border-t border-[rgba(163,229,217,0.2)]"
         />
         <ul class="space-y-0.5">
-          <li v-for="item in group" :key="item.label">
+          <li v-for="item in group" :key="item.key">
             <NuxtLink
-              v-if="item.to && !item.children"
+              v-if="item.to && !item.children && !isBlocked(item.to)"
               :to="item.to"
               class="group relative flex items-center rounded-lg p-2 text-sm font-medium text-white transition-colors hover:bg-white/5"
               :class="[
@@ -188,6 +271,16 @@ watch(isOpen, (open) => {
               <component :is="item.icon" class="size-4 shrink-0" :stroke-width="1.5" />
               <span v-if="!isCollapsed">{{ item.label }}</span>
             </NuxtLink>
+            <span
+              v-else-if="item.to && !item.children && isBlocked(item.to)"
+              class="flex items-center rounded-lg p-2 text-sm font-medium text-white/30 cursor-not-allowed"
+              :class="isCollapsed ? 'justify-center' : 'gap-2'"
+              :title="isCollapsed ? item.label : undefined"
+              @click="handleBlockedClick(item.to)"
+            >
+              <component :is="item.icon" class="size-4 shrink-0" :stroke-width="1.5" />
+              <span v-if="!isCollapsed">{{ item.label }}</span>
+            </span>
             <span
               v-else-if="!item.to && !item.children"
               class="flex items-center rounded-lg p-2 text-sm font-medium text-white/40 cursor-default"
@@ -205,14 +298,14 @@ watch(isOpen, (open) => {
                   isCollapsed ? 'justify-center' : 'gap-2',
                 ]"
                 :title="isCollapsed ? item.label : undefined"
-                @click="isCollapsed ? toggleCollapse() : toggleSection(item.label)"
+                @click="isCollapsed ? toggleCollapse() : toggleSection(item.key)"
               >
                 <component :is="item.icon" class="size-4 shrink-0" :stroke-width="1.5" />
                 <span v-if="!isCollapsed" class="flex-1 text-left">{{ item.label }}</span>
                 <ChevronDown
                   v-if="!isCollapsed"
                   class="size-4 shrink-0 transition-transform duration-200"
-                  :class="{ 'rotate-180': isExpanded(item.label) }"
+                  :class="{ 'rotate-180': isExpanded(item.key) }"
                   :stroke-width="1.5"
                 />
               </button>
@@ -224,31 +317,26 @@ watch(isOpen, (open) => {
                 leave-from-class="opacity-100 max-h-[500px]"
                 leave-to-class="opacity-0 max-h-0"
               >
-                <ul v-show="isExpanded(item.label) && !isCollapsed" class="overflow-hidden">
-                  <li v-for="child in item.children" :key="child.label">
+                <ul v-show="isExpanded(item.key) && !isCollapsed" class="overflow-hidden">
+                  <li v-for="child in item.children?.filter(c => !c.hidden)" :key="child.label">
+                    <!-- Blocked child link -->
+                    <span
+                      v-if="child.to && isBlocked(child.to)"
+                      class="relative flex items-center py-2 pl-8 pr-2 text-sm text-white/30 cursor-not-allowed"
+                    >
+                      {{ child.label }}
+                    </span>
+                    <!-- Normal child link -->
                     <NuxtLink
-                      v-if="child.to"
+                      v-else-if="child.to"
                       :to="child.to"
-                      class="relative flex items-center py-1.5 pl-8 pr-2 text-sm transition-colors"
+                      class="relative flex items-center py-2 pl-8 pr-2 text-sm transition-colors"
                       :class="[
                         isActive(child.to)
-                          ? 'font-medium text-white'
+                          ? 'font-medium text-cnx-primary-light'
                           : 'text-white/70 hover:text-white',
                       ]"
                     >
-                      <Transition
-                        enter-active-class="transition-all duration-200 ease-out"
-                        leave-active-class="transition-all duration-150 ease-in"
-                        enter-from-class="opacity-0 scale-y-0"
-                        enter-to-class="opacity-100 scale-y-100"
-                        leave-from-class="opacity-100 scale-y-100"
-                        leave-to-class="opacity-0 scale-y-0"
-                      >
-                        <div
-                          v-if="isActive(child.to)"
-                          class="absolute left-[3px] top-0 z-10 h-full w-[12px] origin-top rounded-l-[19.5px] bg-cnx-primary-light"
-                        />
-                      </Transition>
                       <Transition
                         enter-active-class="transition-all duration-200 ease-out"
                         leave-active-class="transition-all duration-150 ease-in"
@@ -264,6 +352,7 @@ watch(isOpen, (open) => {
                       </Transition>
                       <span class="relative">{{ child.label }}</span>
                     </NuxtLink>
+                    <!-- No link child -->
                     <span
                       v-else
                       class="relative flex cursor-default items-center py-1.5 pl-8 pr-2 text-sm text-white/40"
@@ -334,9 +423,9 @@ watch(isOpen, (open) => {
               class="my-2 border-t border-[rgba(163,229,217,0.2)]"
             />
             <ul class="space-y-0.5">
-              <li v-for="item in group" :key="'m-' + item.label">
+              <li v-for="item in group" :key="'m-' + item.key">
                 <NuxtLink
-                  v-if="item.to && !item.children"
+                  v-if="item.to && !item.children && !isBlocked(item.to)"
                   :to="item.to"
                   class="group relative flex items-center gap-2 rounded-lg p-2 text-sm font-medium text-white transition-colors hover:bg-white/5"
                   :class="{ 'text-cnx-primary-light': isActive(item.to) }"
@@ -345,6 +434,14 @@ watch(isOpen, (open) => {
                   <component :is="item.icon" class="size-4 shrink-0" :stroke-width="1.5" />
                   <span>{{ item.label }}</span>
                 </NuxtLink>
+                <span
+                  v-else-if="item.to && !item.children && isBlocked(item.to)"
+                  class="flex items-center gap-2 rounded-lg p-2 text-sm font-medium text-white/30 cursor-not-allowed"
+                  @click="handleBlockedClick(item.to)"
+                >
+                  <component :is="item.icon" class="size-4 shrink-0" :stroke-width="1.5" />
+                  <span>{{ item.label }}</span>
+                </span>
                 <span
                   v-else-if="!item.to && !item.children"
                   class="flex items-center gap-2 rounded-lg p-2 text-sm font-medium text-white/40 cursor-default"
@@ -356,39 +453,44 @@ watch(isOpen, (open) => {
                   <button
                     class="group relative flex w-full items-center gap-2 rounded-lg p-2 text-sm font-medium text-white transition-colors hover:bg-white/5"
                     :class="{ 'text-cnx-primary-light': isGroupActive(item) }"
-                    @click="toggleSection(item.label)"
+                    @click="toggleSection(item.key)"
                   >
                     <component :is="item.icon" class="size-4 shrink-0" :stroke-width="1.5" />
                     <span class="flex-1 text-left">{{ item.label }}</span>
                     <ChevronDown
                       class="size-4 shrink-0 transition-transform duration-200"
-                      :class="{ 'rotate-180': isExpanded(item.label) }"
+                      :class="{ 'rotate-180': isExpanded(item.key) }"
                       :stroke-width="1.5"
                     />
                   </button>
-                  <ul v-show="isExpanded(item.label)" class="overflow-hidden">
-                    <li v-for="child in item.children" :key="'m-' + child.label">
+                  <ul v-show="isExpanded(item.key)" class="overflow-hidden">
+                    <li v-for="child in item.children?.filter(c => !c.hidden)" :key="'m-' + child.label">
+                      <!-- Blocked mobile child -->
+                      <span
+                        v-if="child.to && isBlocked(child.to)"
+                        class="relative flex items-center py-2 pl-8 pr-2 text-sm text-white/30 cursor-not-allowed"
+                      >
+                        {{ child.label }}
+                      </span>
+                      <!-- Normal mobile child -->
                       <NuxtLink
-                        v-if="child.to"
+                        v-else-if="child.to"
                         :to="child.to"
-                        class="relative flex items-center py-1.5 pl-8 pr-2 text-sm transition-colors"
+                        class="relative flex items-center py-2 pl-8 pr-2 text-sm transition-colors"
                         :class="[
                           isActive(child.to)
-                            ? 'font-medium text-white'
+                            ? 'font-medium text-cnx-primary-light'
                             : 'text-white/70 hover:text-white',
                         ]"
                         @click="close"
                       >
                         <div
                           v-if="isActive(child.to)"
-                          class="absolute left-[3px] top-0 z-10 h-full w-[12px] origin-top rounded-l-[19.5px] bg-cnx-primary-light"
-                        />
-                        <div
-                          v-if="isActive(child.to)"
                           class="absolute inset-0 -left-3 rounded-r-lg bg-gradient-to-r from-[rgba(26,26,26,0.4)] via-[rgba(255,249,249,0.5)] to-transparent backdrop-blur-[20px]"
                         />
                         <span class="relative">{{ child.label }}</span>
                       </NuxtLink>
+                      <!-- No link mobile child -->
                       <span
                         v-else
                         class="relative flex cursor-default items-center py-1.5 pl-8 pr-2 text-sm text-white/40"
@@ -438,6 +540,47 @@ watch(isOpen, (open) => {
           </div>
         </div>
       </aside>
+    </Transition>
+  </Teleport>
+
+  <!-- Not Verified Popup -->
+  <Teleport to="body">
+    <Transition
+      enter-active-class="transition-opacity duration-200"
+      leave-active-class="transition-opacity duration-150"
+      enter-from-class="opacity-0"
+      enter-to-class="opacity-100"
+      leave-from-class="opacity-100"
+      leave-to-class="opacity-0"
+    >
+      <div
+        v-if="showNotVerifiedPopup"
+        class="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 px-4"
+        @click.self="showNotVerifiedPopup = false"
+      >
+        <div class="w-full max-w-[400px] rounded-2xl border border-[#002F35] bg-gradient-to-b from-[#0a2e33] to-[#061a1e] p-6 text-center shadow-2xl">
+          <div class="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-cnx-warning/10">
+            <ShieldAlert class="size-7 text-cnx-warning" :stroke-width="1.5" />
+          </div>
+          <h3 class="text-lg font-bold text-white">{{ t('sidebar.notVerified.title') }}</h3>
+          <p class="mt-2 text-sm text-white/60 leading-relaxed">{{ t('sidebar.notVerified.message') }}</p>
+          <div class="mt-6 flex gap-3">
+            <button
+              class="flex h-10 flex-1 items-center justify-center rounded-xl border border-[#A3E5D9]/30 text-sm font-semibold text-white transition-colors hover:bg-white/5"
+              @click="showNotVerifiedPopup = false"
+            >
+              {{ t('sidebar.notVerified.close') }}
+            </button>
+            <NuxtLink
+              to="/profile"
+              class="flex h-10 flex-1 items-center justify-center rounded-xl bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end text-sm font-semibold text-white transition-all hover:brightness-110"
+              @click="showNotVerifiedPopup = false; close()"
+            >
+              {{ t('sidebar.notVerified.goToProfile') }}
+            </NuxtLink>
+          </div>
+        </div>
+      </div>
     </Transition>
   </Teleport>
 </template>

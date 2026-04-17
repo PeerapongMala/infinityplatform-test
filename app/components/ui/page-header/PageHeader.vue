@@ -23,7 +23,7 @@ const props = withDefaults(defineProps<Props>(), {})
 const activeTab = defineModel<string>('activeTab')
 
 if (props.tabs && props.tabs.length > 0 && !activeTab.value) {
-  activeTab.value = props.tabs[0].id
+  activeTab.value = props.tabs[0]?.id
 }
 </script>
 

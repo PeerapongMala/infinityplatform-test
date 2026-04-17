@@ -5,6 +5,8 @@ const emit = defineEmits<{
   close: []
 }>()
 
+const { t } = useI18n()
+
 // Lock body scroll when modal is open
 onMounted(() => document.body.style.overflow = 'hidden')
 onUnmounted(() => document.body.style.overflow = '')
@@ -36,10 +38,10 @@ onMounted(() => {
           <!-- Message -->
           <div class="flex flex-col items-center gap-6 text-center text-white">
             <h2 class="text-2xl font-semibold leading-7">
-              EDITS SAVED
+              {{ t('account.modal.editSuccess.title') }}
             </h2>
             <p class="text-sm leading-[18px]">
-              Your changes have been saved. See details in Account Summary
+              {{ t('account.modal.editSuccess.message') }}
             </p>
           </div>
         </div>

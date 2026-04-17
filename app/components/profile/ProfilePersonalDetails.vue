@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Pencil } from 'lucide-vue-next'
 
+const { t } = useI18n()
 const { allLanguages, fetchLanguages } = useLanguages()
 fetchLanguages()
 
@@ -66,25 +67,25 @@ const languageLabel = computed(() => {
 const groups = computed<Group[]>(() => [
   {
     fields: [
-      { label: 'First Name', value: props.details.firstName },
-      { label: 'Last Name', value: props.details.lastName },
-      { label: 'Client ID', value: props.details.clientId },
-      { label: 'Date of Birth', value: props.details.dateOfBirth },
+      { label: t('profile.personalDetails.firstName'), value: props.details.firstName },
+      { label: t('profile.personalDetails.lastName'), value: props.details.lastName },
+      { label: t('profile.personalDetails.clientId'), value: props.details.clientId },
+      { label: t('profile.personalDetails.dateOfBirth'), value: props.details.dateOfBirth },
     ],
     dividerAfter: true,
   },
   {
     fields: [
-      { label: 'Password', value: props.details.password, changeEvent: 'change-password' },
-      { label: 'Email Address', value: props.details.email, changeEvent: 'change-email' },
-      { label: 'Mobile Number', value: props.details.mobileNumber, changeEvent: 'change-phone' },
+      { label: t('profile.personalDetails.password'), value: props.details.password, changeEvent: 'change-password' },
+      { label: t('profile.personalDetails.emailAddress'), value: props.details.email, changeEvent: 'change-email' },
+      { label: t('profile.personalDetails.mobileNumber'), value: props.details.mobileNumber, changeEvent: 'change-phone' },
     ],
     dividerAfter: true,
   },
   {
     fields: [
-      { label: 'Communication Language', value: languageLabel.value, changeEvent: 'change-language' },
-      { label: 'Country of Residence', value: props.details.country },
+      { label: t('profile.personalDetails.communicationLanguage'), value: languageLabel.value, changeEvent: 'change-language' },
+      { label: t('profile.personalDetails.countryOfResidence'), value: props.details.country },
     ],
     dividerAfter: true,
   },
@@ -94,7 +95,7 @@ const groups = computed<Group[]>(() => [
 <template>
   <div class="flex flex-col gap-4">
     <!-- Title -->
-    <h3 class="text-base font-semibold text-white">Personal Details</h3>
+    <h3 class="text-base font-semibold text-white">{{ t('profile.personalDetails.heading') }}</h3>
 
     <!-- Field Groups -->
     <template v-for="(group, gi) in groups" :key="gi">
@@ -113,7 +114,7 @@ const groups = computed<Group[]>(() => [
           <!-- Email Address: show badge when pending, otherwise Change button -->
           <template v-if="field.changeEvent === 'change-email'">
             <span v-if="emailChangePending" class="ml-4 shrink-0 rounded-full bg-[#2196F3] px-3 py-0.5 text-xs font-medium text-white">
-              Pending
+              {{ t('profile.personalDetails.pending') }}
             </span>
             <button
               v-else
@@ -121,14 +122,14 @@ const groups = computed<Group[]>(() => [
               @click="emit(field.changeEvent!)"
             >
               <Pencil class="w-3 h-3" />
-              <span class="hidden md:inline">Change</span>
+              <span class="hidden md:inline">{{ t('profile.personalDetails.changeButton') }}</span>
             </button>
           </template>
 
           <!-- Mobile Number: show badge when pending, otherwise Change button -->
           <template v-else-if="field.changeEvent === 'change-phone'">
             <span v-if="mobileChangePending" class="ml-4 shrink-0 rounded-full bg-[#2196F3] px-3 py-0.5 text-xs font-medium text-white">
-              Pending
+              {{ t('profile.personalDetails.pending') }}
             </span>
             <button
               v-else
@@ -136,7 +137,7 @@ const groups = computed<Group[]>(() => [
               @click="emit(field.changeEvent!)"
             >
               <Pencil class="w-3 h-3" />
-              <span class="hidden md:inline">Change</span>
+              <span class="hidden md:inline">{{ t('profile.personalDetails.changeButton') }}</span>
             </button>
           </template>
 
@@ -144,10 +145,10 @@ const groups = computed<Group[]>(() => [
           <button
             v-else-if="field.changeEvent"
             class="ml-4 shrink-0 flex items-center gap-1 text-xs font-medium text-cnx-teal hover:text-cnx-primary-light transition-colors"
-            @click="emit(field.changeEvent!)"
+            @click="emit(field.changeEvent! as any)"
           >
             <Pencil class="w-3 h-3" />
-            <span class="hidden md:inline">Change</span>
+            <span class="hidden md:inline">{{ t('profile.personalDetails.changeButton') }}</span>
           </button>
         </div>
       </div>

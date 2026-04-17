@@ -40,15 +40,12 @@ export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
   const body = await readBody<UpdateGroupBody>(event)
 
-  console.log('[MT5 update-group] Request body:', JSON.stringify(body))
-
   if (!body?.typeTitle || !body?.leverage || !body?.currency) {
     throw createError({ statusCode: 400, message: 'typeTitle, leverage, and currency are required' })
   }
 
   // Compute group name server-side
   const group = computeGroupName(body.typeTitle, body.leverage, body.currency, body.category || 'live')
-  console.log('[MT5 update-group] Computed group:', group)
 
   if (!group) {
     throw createError({ statusCode: 400, message: `Unknown account type: ${body.typeTitle}` })
@@ -68,8 +65,6 @@ export default defineEventHandler(async (event) => {
     const url = `${config.mt5ApiUrl}/api/mt5/account/update-group`
     const payload: Record<string, any> = { login: body.login, group }
     if (body.connectionId) payload.connectionId = body.connectionId
-    console.log('[MT5 update-group] Calling:', url)
-    console.log('[MT5 update-group] Payload:', JSON.stringify(payload))
 
     const response = await $fetch.raw(url, {
       method: 'POST',
@@ -80,9 +75,6 @@ export default defineEventHandler(async (event) => {
       body: payload,
       ignoreResponseError: true,
     })
-
-    console.log('[MT5 update-group] Status:', response.status)
-    console.log('[MT5 update-group] Response:', JSON.stringify(response._data))
 
     return { success: response.status >= 200 && response.status < 300, group, data: response._data }
   } catch (e: any) {

@@ -82,7 +82,7 @@ async function handleLogin() {
     loginSuccess.value = true
     setTimeout(() => {
       router.push('/account/summary')
-    }, 2000)
+    }, 800)
   }
   catch (e: unknown) {
     if ((e as any)?.twoFactorRequired) {

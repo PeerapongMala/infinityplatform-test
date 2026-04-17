@@ -4,5 +4,7 @@
  */
 export default defineNuxtPlugin(() => {
   const { appCommit } = useRuntimeConfig().public
-  console.log(`[CONNEXT] build: ${appCommit}`)
+  if (import.meta.dev) {
+    console.log(`[CONNEXT] build: ${appCommit}`)
+  }
 })

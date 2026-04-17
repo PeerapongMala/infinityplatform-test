@@ -21,7 +21,7 @@ const loadingPayment = ref(false)
 const loadPaymentError = ref('')
 
 // General documents state
-const generalDocuments = ref<Array<{ id: number; type: string; status: string }>>([])
+const generalDocuments = ref<Array<Record<string, any>>>([])
 const loadingGeneral = ref(false)
 const loadGeneralError = ref('')
 
@@ -99,9 +99,36 @@ async function fetchGeneralDocuments() {
   }
 }
 
+// Loaded blob URLs for file preview in modal
+const detailBlobUrls = ref<string[]>([])
+
+async function loadFileBlobs(filePaths: string[]) {
+  // Revoke old blob URLs
+  detailBlobUrls.value.forEach(u => URL.revokeObjectURL(u))
+  detailBlobUrls.value = []
+
+  for (const filePath of filePaths) {
+    try {
+      const blob = await authFetch<Blob>(`/client-api/file?path=${encodeURIComponent(filePath)}`, {
+        responseType: 'blob',
+      })
+      detailBlobUrls.value.push(URL.createObjectURL(blob))
+    } catch {
+      // Skip files that fail to load
+    }
+  }
+}
+
 function openDetail(item: PaymentDetailDefinition) {
   selectedDetail.value = item
   showDetailModal.value = true
+  // Load file blobs after modal opens
+  const { fileUrls } = parseDetailData(item)
+  if (fileUrls.length > 0) {
+    loadFileBlobs(fileUrls)
+  } else {
+    detailBlobUrls.value = []
+  }
 }
 
 function openDeleteConfirm(id: number) {
@@ -140,40 +167,49 @@ function getStatusLabel(status?: string | null) {
   return translated === key ? (status || '') : translated
 }
 
-// Build structured detail fields for the modal (matching Figma design)
-const detailFields = computed(() => {
-  if (!selectedDetail.value) return []
+// Parse detail data — API returns object { key: { type, label, value } }, not string[]
+function parseDetailData(detail: PaymentDetailDefinition) {
   const fields: Array<{ label: string; value: string }> = []
-  const detail = selectedDetail.value
-  const data = detail.data || []
-  const config = detail.uploadConfig?.config as Record<string, { label?: string; fieldType?: string }> | undefined
+  const fileUrls: string[] = []
+  const rawData = detail.data as unknown
 
-  if (config && data.length > 0) {
-    // Use config field labels to map data values
-    const configEntries = Object.entries(config)
-    // Filter to only non-file fields that have labels
-    const textFields = configEntries.filter(([_, v]) => v.label && v.fieldType !== 'file')
-    for (let i = 0; i < data.length && i < textFields.length; i++) {
-      if (data[i]) {
-        fields.push({ label: textFields[i][1].label!, value: data[i] })
+  // Handle object format: { fieldKey: { type, label, value } }
+  if (rawData && typeof rawData === 'object' && !Array.isArray(rawData)) {
+    const dataObj = rawData as Record<string, { type?: string; label?: string; value?: unknown }>
+    for (const [_, entry] of Object.entries(dataObj)) {
+      if (!entry || entry.value == null) continue
+
+      if (entry.type === 'file') {
+        // File entries: value is array of URL strings
+        const files = Array.isArray(entry.value) ? entry.value : [entry.value]
+        for (const f of files) {
+          if (typeof f === 'string') fileUrls.push(f)
+        }
+      } else {
+        // Text/choice entries: show label + value
+        const val = String(entry.value)
+        if (val && entry.label) {
+          fields.push({ label: entry.label, value: val })
+        }
       }
     }
   }
-  else if (data.length > 0) {
-    // Fallback: show data with generic labels
-    data.forEach((item, idx) => {
-      if (item) fields.push({ label: t('documents.detailLabel', { number: idx + 1 }), value: item })
-    })
-  }
 
-  // Fallback to description/number if no data
+  // Fallback to description/number if no fields found
   if (fields.length === 0) {
     if (detail.description) fields.push({ label: t('documents.descriptionField'), value: detail.description })
     if (detail.number) fields.push({ label: t('documents.numberField'), value: detail.number })
   }
 
-  return fields
+  return { fields, fileUrls }
+}
+
+const parsedDetail = computed(() => {
+  if (!selectedDetail.value) return { fields: [], fileUrls: [] }
+  return parseDetailData(selectedDetail.value)
 })
+
+const detailFields = computed(() => parsedDetail.value.fields)
 
 onMounted(() => {
   if (route.query.tab === 'payment') {
@@ -185,7 +221,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="flex-1 min-h-[calc(100vh-64px)] bg-gradient-to-b from-[#161616] to-[#05191D] pb-6">
+  <div class="flex-1 min-h-[calc(100vh-64px)] bg-gradient-to-b from-cnx-page-bg-start to-cnx-page-bg-end pb-6">
     <!-- Page Header -->
     <div class="px-4 md:px-6 pt-5 pb-2">
       <div class="mb-2 flex items-center gap-0.5 text-xs">
@@ -200,7 +236,7 @@ onMounted(() => {
 
     <!-- Tabs -->
     <div class="px-4 md:px-6 pt-4">
-      <div class="flex gap-4 border-b border-[#002F35] pt-4">
+      <div class="flex gap-4 border-b border-cnx-card-border pt-4">
         <button
           class="flex flex-col gap-3 items-start"
           @click="activeTab = 'general'"
@@ -231,37 +267,41 @@ onMounted(() => {
           <File class="size-6 text-[#F1F2F4]" />
           <h2 class="text-base md:text-lg font-semibold text-[#F1F2F4]">{{ t('documents.uploadedDocuments') }}</h2>
         </div>
-        <!-- TODO: re-enable when general document upload is ready
         <button
+          v-if="false"
           class="flex h-10 items-center gap-2 rounded-[12px] border border-[#A3E5D9] px-4 text-sm font-semibold text-white transition-all hover:bg-white/5 w-full md:w-auto justify-center md:justify-start"
           @click="router.push('/profile/documents/upload')"
         >
           <FileUp class="size-5" />
           {{ t('documents.uploadNewDocument') }}
         </button>
-        -->
       </div>
 
-      <div class="overflow-x-auto rounded-[12px] border border-[#002F35] shadow-[0px_4px_10px_0px_rgba(66,66,66,0.07)]">
-        <div class="flex bg-[#2F333C] border-b border-[#3E434F] min-w-[300px]">
+      <div class="overflow-x-auto rounded-[12px] border border-cnx-card-border shadow-[0px_4px_10px_0px_rgba(66,66,66,0.07)]">
+        <div class="flex bg-[#2F333C] border-b border-[#3E434F] min-w-[400px]">
           <div class="flex-1 p-3 text-xs font-medium text-white">{{ t('documents.colDocumentType') }}</div>
+          <div class="flex-1 p-3 text-xs font-medium text-white hidden md:block">{{ t('documents.colDate') }}</div>
           <div class="flex-1 p-3 text-xs font-medium text-white">{{ t('documents.colStatus') }}</div>
           <div class="w-12 md:w-16" />
         </div>
-        <div class="bg-[rgba(47,51,60,0.5)] py-1">
+        <div class="bg-[rgba(47,51,60,0.5)] py-1 min-w-[400px]">
           <div v-if="loadingGeneral" class="py-8 text-center text-sm text-white/40">{{ t('documents.loading') }}</div>
           <div v-else-if="loadGeneralError" class="py-8 text-center text-sm text-cnx-error">{{ loadGeneralError }}</div>
-          <div v-else-if="paginatedGeneral.length === 0" class="py-8 text-center text-sm text-white/40">{{ t('documents.noData') }}</div>
+          <div v-else-if="paginatedGeneral.length === 0" class="py-8 text-center text-sm text-white/40">{{ t('documents.noGeneralData') }}</div>
           <template v-else>
             <div v-for="item in paginatedGeneral" :key="item.id" class="flex items-center">
-              <div class="flex-1 p-3 text-xs text-white">{{ item.type }}</div>
+              <div class="flex-1 p-3 text-xs text-white">{{ item.uploadConfig?.title || item.uploadConfig?.type || item.type || '-' }}</div>
+              <div class="flex-1 p-3 text-xs text-white/60 hidden md:block">{{ item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '-' }}</div>
               <div class="flex-1 p-3">
-                <span
-                  class="inline-flex items-center rounded-[16px] px-2 py-px text-[10px] font-medium text-white"
-                  :class="getStatusColor(item.status)"
-                >
-                  {{ getStatusLabel(item.status) }}
-                </span>
+                <div class="flex flex-col gap-1">
+                  <span
+                    class="inline-flex items-center rounded-[16px] px-2 py-px text-[10px] font-medium text-white w-fit"
+                    :class="getStatusColor(item.status)"
+                  >
+                    {{ getStatusLabel(item.status) }}
+                  </span>
+                  <span v-if="item.declineReason" class="text-[10px] text-[#FF4E45]">{{ item.declineReason }}</span>
+                </div>
               </div>
               <div class="w-16" />
             </div>
@@ -311,7 +351,7 @@ onMounted(() => {
         </button>
       </div>
 
-      <div class="overflow-x-auto rounded-[12px] border border-[#002F35] shadow-[0px_4px_10px_0px_rgba(66,66,66,0.07)]">
+      <div class="overflow-x-auto rounded-[12px] border border-cnx-card-border shadow-[0px_4px_10px_0px_rgba(66,66,66,0.07)]">
         <div class="flex bg-[#2F333C] border-b border-[#3E434F] min-w-[400px]">
           <div class="flex-1 p-3 text-xs font-medium text-white">{{ t('documents.colTitle') }}</div>
           <div class="flex-1 p-3 text-xs font-medium text-white hidden md:block">{{ t('documents.colDetails') }}</div>
@@ -323,8 +363,8 @@ onMounted(() => {
           <div v-else-if="loadPaymentError" class="py-8 text-center text-sm text-cnx-error">{{ loadPaymentError }}</div>
           <div v-else-if="paginatedPayment.length === 0" class="py-8 text-center text-sm text-white/40">{{ t('documents.noData') }}</div>
           <template v-else>
-            <div v-for="item in paginatedPayment" :key="item.id" class="flex items-center">
-              <div class="flex-1 p-3 text-xs text-white">{{ item.description || item.uploadConfig?.title || '-' }}</div>
+            <div v-for="item in paginatedPayment" :key="item.id!" class="flex items-center">
+              <div class="flex-1 p-3 text-xs text-white">{{ item.uploadConfig?.title || item.description || '-' }}</div>
               <div class="flex-1 p-3 text-xs text-white truncate hidden md:block">{{ item.number || (item.data && item.data.length > 0 ? item.data.join(', ') : '-') }}</div>
               <div class="flex-1 p-3">
                 <span
@@ -382,7 +422,7 @@ onMounted(() => {
         leave-from-class="opacity-100" leave-to-class="opacity-0"
       >
         <div v-if="showDetailModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" @click.self="showDetailModal = false">
-          <div class="mx-4 w-full max-w-[480px] rounded-[24px] border border-[#002F35] bg-[#0D2C32] p-6">
+          <div class="mx-4 w-full max-w-[480px] rounded-[24px] border border-cnx-card-border bg-[#0D2C32] p-6">
             <!-- Header -->
             <div class="mb-6 flex items-center justify-between">
               <h3 class="text-base font-semibold text-white">{{ t('documents.paymentDetailModal') }}</h3>
@@ -414,6 +454,21 @@ onMounted(() => {
                 <span class="text-sm text-white/60">{{ t('documents.declineReasonField') }}</span>
                 <span class="text-sm font-medium text-[#FF4E45]">{{ selectedDetail.declineReason }}</span>
               </div>
+              <!-- Uploaded Files/Images -->
+              <div v-if="detailBlobUrls.length > 0" class="flex flex-col gap-3 pt-2 border-t border-white/10">
+                <span class="text-sm text-white/60">{{ t('documents.uploadedFiles') }}</span>
+                <div class="flex flex-col gap-2">
+                  <a
+                    v-for="(blobUrl, idx) in detailBlobUrls"
+                    :key="idx"
+                    :href="blobUrl"
+                    target="_blank"
+                    class="block overflow-hidden rounded-[12px] border border-white/10"
+                  >
+                    <img :src="blobUrl" :alt="`Uploaded file ${idx + 1}`" class="w-full object-contain max-h-[200px] bg-black/20" />
+                  </a>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -431,7 +486,7 @@ onMounted(() => {
         leave-from-class="opacity-100" leave-to-class="opacity-0"
       >
         <div v-if="showDeleteModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" @click.self="showDeleteModal = false">
-          <div class="mx-4 w-full max-w-[480px] rounded-[24px] border border-[#002F35] bg-[#0D2C32] px-6 pt-6 pb-6 text-center">
+          <div class="mx-4 w-full max-w-[480px] rounded-[24px] border border-cnx-card-border bg-[#0D2C32] px-6 pt-6 pb-6 text-center">
             <!-- Trash icon -->
             <div class="mx-auto mb-4 flex size-14 items-center justify-center">
               <Trash2 class="size-10 text-[#FF4E45]" :stroke-width="1.5" />
@@ -472,7 +527,7 @@ onMounted(() => {
         leave-from-class="opacity-100" leave-to-class="opacity-0"
       >
         <div v-if="showDeleteSuccess" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" @click.self="showDeleteSuccess = false">
-          <div class="mx-4 w-full max-w-[480px] rounded-[24px] border border-[#002F35] bg-[#0D2C32] px-6 pt-6 pb-6 text-center">
+          <div class="mx-4 w-full max-w-[480px] rounded-[24px] border border-cnx-card-border bg-[#0D2C32] px-6 pt-6 pb-6 text-center">
             <div class="mx-auto mb-4 flex size-14 items-center justify-center">
               <CircleCheck class="size-10 text-[#A3E5D9]" :stroke-width="1.5" />
             </div>

@@ -12,10 +12,8 @@ export default defineEventHandler(async (event) => {
 
   try {
     const url = `${config.mt5ApiUrl}/api/mt5/account/delete`
-    console.log('[MT5 delete] Calling:', url)
     const payload: Record<string, any> = { login: body.login }
     if (body.connectionId) payload.connectionId = body.connectionId
-    console.log('[MT5 delete] Body:', JSON.stringify(payload))
 
     const response = await $fetch.raw(url, {
       method: 'POST',
@@ -27,8 +25,6 @@ export default defineEventHandler(async (event) => {
       ignoreResponseError: true,
     })
 
-    console.log('[MT5 delete] Status:', response.status)
-    console.log('[MT5 delete] Response:', JSON.stringify(response._data))
     return response._data
   } catch (e: any) {
     console.error('[MT5 delete] Error:', e?.data || e?.message || e)

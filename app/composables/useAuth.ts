@@ -7,8 +7,9 @@ import { authApi } from '~/services/api/auth'
 import type { LoginDefinition, ClientInfo } from '~/types/api/auth'
 import { isTwoFactorResponse } from '~/types/api/auth'
 
-// Cookie name for persistent refresh token
+// Cookie names
 const REFRESH_TOKEN_COOKIE = 'cnx:refreshToken'
+const TRUSTED_DEVICE_COOKIE = 'cnx:trustedDevice'
 
 export function useAuth() {
   // State - use useState for SSR compatibility
@@ -28,6 +29,13 @@ export function useAuth() {
     secure: true,
   })
 
+  // Persistent cookie for trusted device token (survives browser close)
+  const trustedDeviceCookie = useCookie(TRUSTED_DEVICE_COOKIE, {
+    maxAge: 90 * 24 * 60 * 60, // 90 days
+    sameSite: 'lax',
+    secure: true,
+  })
+
   // Session cookie for refresh token (cleared when browser closes)
   const sessionRefreshCookie = useCookie('cnx:sessionRefreshToken', {
     sameSite: 'lax',
@@ -43,7 +51,12 @@ export function useAuth() {
     error.value = null
 
     try {
-      const response = await authApi.login({ email, password, rememberMe })
+      const response = await authApi.login({
+        email,
+        password,
+        rememberMe,
+        ...(trustedDeviceCookie.value ? { trustedDeviceToken: trustedDeviceCookie.value } : {}),
+      })
 
       if (isTwoFactorResponse(response)) {
         twoFactorToken.value = response.twoFactorToken
@@ -58,7 +71,7 @@ export function useAuth() {
     }
     catch (e) {
       if ((e as any)?.twoFactorRequired) throw e
-      error.value = e instanceof Error ? e.message : 'Login failed'
+      error.value = useNuxtApp().$i18n.t('login.badCredentials')
       throw e
     }
     finally {
@@ -76,7 +89,7 @@ export function useAuth() {
 
     if (data.refreshToken) {
       if (persist) {
-        // Remember Me ON → 30-day cookie (survives browser close)
+        // Remember Me ON → 5-day cookie (survives browser close)
         refreshTokenCookie.value = data.refreshToken
         sessionRefreshCookie.value = null
       } else {
@@ -84,6 +97,11 @@ export function useAuth() {
         sessionRefreshCookie.value = data.refreshToken
         refreshTokenCookie.value = null
       }
+    }
+
+    // Store trusted device token if present (from 2FA with Trust Device)
+    if (data.trustedDeviceToken) {
+      trustedDeviceCookie.value = data.trustedDeviceToken
     }
   }
 
@@ -96,6 +114,18 @@ export function useAuth() {
     client.value = null
     refreshTokenCookie.value = null
     sessionRefreshCookie.value = null
+    // Note: trustedDeviceCookie is NOT cleared on logout — it should persist
+    // so the device stays trusted across login sessions.
+
+    // Clear user-scoped localStorage (account names, etc.)
+    if (import.meta.client) {
+      const keysToRemove: string[] = []
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i)
+        if (key?.startsWith('account:')) keysToRemove.push(key)
+      }
+      keysToRemove.forEach(k => localStorage.removeItem(k))
+    }
   }
 
   /**
@@ -123,6 +153,29 @@ export function useAuth() {
       try {
         const response = await authApi.refreshToken(token)
         setAuthData(response)
+
+        // Refresh endpoint may not return client data — fetch profile to populate it
+        if (!client.value && accessToken.value) {
+          try {
+            const profile = await $fetch<{ id: number, cid: number, firstName: string, lastName: string, email: string }>('/client-api/profile', {
+              headers: { Authorization: `Bearer ${accessToken.value}` },
+              credentials: 'include',
+            })
+            if (profile) {
+              client.value = {
+                id: profile.id ?? 0,
+                cid: profile.cid ?? 0,
+                firstName: profile.firstName ?? '',
+                lastName: profile.lastName ?? '',
+                email: profile.email ?? '',
+              }
+            }
+          }
+          catch {
+            // Profile fetch failed — non-critical, client stays null
+          }
+        }
+
         return true
       }
       catch {

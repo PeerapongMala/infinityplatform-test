@@ -3,6 +3,8 @@ import { ChevronDown, Search } from 'lucide-vue-next'
 import { onClickOutside } from '@vueuse/core'
 import { countries } from '~/data/countries'
 
+const { t } = useI18n()
+
 const props = defineProps<{
   label: string
   modelValue: string
@@ -18,7 +20,7 @@ const emit = defineEmits<{
 
 const open = ref(false)
 const search = ref('')
-const containerRef = ref<HTMLElement | null>(null)
+const containerRef = useTemplateRef<HTMLElement>('containerRef')
 const searchInputRef = ref<HTMLInputElement | null>(null)
 
 const filtered = computed(() => {
@@ -68,7 +70,7 @@ const hasValue = computed(() => !!props.modelValue)
           ? 'bg-[#A3E5D9]'
           : 'bg-[linear-gradient(to_right,rgba(0,47,53,1)_0%,rgba(163,229,217,0.2)_50%,rgba(0,47,53,1)_100%)]'"
       >
-        <div class="flex bg-[#092a30] rounded-[11px]">
+        <div class="flex bg-cnx-input-bg rounded-[11px]">
           <!-- Dial code dropdown -->
           <div ref="containerRef" class="relative shrink-0">
             <button
@@ -95,7 +97,7 @@ const hasValue = computed(() => !!props.modelValue)
             >
               <div
                 v-show="open"
-                class="absolute z-50 left-0 top-full mt-1 w-[280px] rounded-xl bg-[#092a30] border border-white/10 shadow-lg overflow-hidden"
+                class="absolute z-50 left-0 top-full mt-1 w-[280px] rounded-xl bg-cnx-input-bg border border-white/10 shadow-lg overflow-hidden"
               >
                 <!-- Search input -->
                 <div class="p-2 border-b border-white/10">
@@ -105,7 +107,7 @@ const hasValue = computed(() => !!props.modelValue)
                       ref="searchInputRef"
                       v-model="search"
                       type="text"
-                      placeholder="Search..."
+                      :placeholder="t('common.search')"
                       class="w-full bg-transparent text-sm text-white placeholder-white/40 outline-none"
                     />
                   </div>
@@ -114,7 +116,7 @@ const hasValue = computed(() => !!props.modelValue)
                 <!-- Options list -->
                 <ul class="max-h-[200px] overflow-y-auto py-1 scrollbar-hide">
                   <li v-if="filtered.length === 0" class="px-4 py-2 text-sm text-white/40">
-                    No results found
+                    {{ t('common.noResultsFound') }}
                   </li>
                   <li v-for="country in filtered" :key="country.value">
                     <button

@@ -7,6 +7,7 @@ export interface LoginRequest {
   email: string
   password: string
   rememberMe?: boolean
+  trustedDeviceToken?: string
 }
 
 export interface LoginDefinition {
@@ -50,6 +51,7 @@ export interface TwoFactorCheckRequest {
 
 export interface ForgotPasswordSendRequest {
   email: string
+  host?: string
 }
 
 export interface ForgotPasswordRestoreRequest {

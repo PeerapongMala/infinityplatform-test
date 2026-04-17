@@ -72,7 +72,7 @@ let nameWarningTimer: ReturnType<typeof setTimeout> | null = null;
 watch(
   () => [form.firstName, form.middleName, form.lastName],
   ([first, middle, last]) => {
-    const clean = (v: string) => v.replace(/[^a-zA-Z\s]/g, '');
+    const clean = (v: string | undefined) => (v || '').replace(/[^a-zA-Z\s]/g, '');
     const cleanFirst = clean(first);
     const cleanMiddle = clean(middle);
     const cleanLast = clean(last);
@@ -206,7 +206,7 @@ async function handleSubmit() {
     try {
       await sendPin();
     } catch (e) {
-      console.warn("sendPin failed:", e);
+      // sendPin failed — PIN may have been sent automatically
     }
     emit("next");
   } catch (err: any) {

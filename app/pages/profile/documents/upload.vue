@@ -182,7 +182,7 @@ function handleSuccessClose() {
 </script>
 
 <template>
-  <div class="flex-1 min-h-[calc(100vh-64px)] bg-gradient-to-b from-[#161616] to-[#05191D] pb-6">
+  <div class="flex-1 min-h-[calc(100vh-64px)] bg-gradient-to-b from-cnx-page-bg-start to-cnx-page-bg-end pb-6">
     <!-- Page Header -->
     <div class="px-4 md:px-6 pt-4 pb-2">
       <!-- Mobile: back button + title -->
@@ -207,14 +207,14 @@ function handleSuccessClose() {
 
     <!-- Form Card -->
     <div class="flex justify-center px-4 md:px-6 pt-4">
-      <div class="w-full md:w-[764px] rounded-[24px] border border-[#002F35] bg-[rgba(0,71,80,0.2)] p-4 md:p-6">
+      <div class="w-full md:w-[764px] rounded-[24px] border border-cnx-card-border bg-[rgba(0,71,80,0.2)] p-4 md:p-6">
         <!-- Upload Type Dropdown -->
         <div class="mb-5">
           <label class="mb-1 block text-sm font-normal text-white">{{ t('documents.iWantToUpload') }}</label>
           <div class="relative">
             <button
-              class="flex h-10 w-full items-center justify-between rounded-[12px] border bg-[#092A30] px-4 text-left text-sm transition-all"
-              :class="showTypeDropdown || selectedConfig ? 'border-[#A3E5D9]' : 'border-[#002F35]'"
+              class="flex h-10 w-full items-center justify-between rounded-[12px] border bg-cnx-input-bg px-4 text-left text-sm transition-all"
+              :class="showTypeDropdown || selectedConfig ? 'border-[#A3E5D9]' : 'border-cnx-card-border'"
               @click="showTypeDropdown = !showTypeDropdown"
             >
               <span :class="selectedConfig ? 'text-white' : 'text-white/50'">
@@ -228,9 +228,9 @@ function handleSuccessClose() {
               enter-from-class="opacity-0 -translate-y-1" enter-to-class="opacity-100 translate-y-0"
               leave-from-class="opacity-100 translate-y-0" leave-to-class="opacity-0 -translate-y-1"
             >
-              <div v-if="showTypeDropdown" class="absolute z-20 mt-1 w-full rounded-[12px] border border-[#002F35] bg-[#092A30] py-1 shadow-xl">
+              <div v-if="showTypeDropdown" class="absolute z-20 mt-1 w-full rounded-[12px] border border-cnx-card-border bg-cnx-input-bg py-1 shadow-xl">
                 <button
-                  v-for="config in docConfigs" :key="config.id"
+                  v-for="config in docConfigs" :key="config.id!"
                   class="flex w-full px-4 py-3 text-left text-sm transition-colors hover:bg-white/5"
                   :class="selectedConfig?.id === config.id ? 'text-cnx-primary-light' : 'text-white'"
                   @click="selectType(config)"
@@ -248,8 +248,8 @@ function handleSuccessClose() {
         <div class="mb-5">
           <label class="mb-1 block text-sm font-normal text-white">{{ t('documents.fileUpload') }}</label>
           <div
-            class="flex flex-col items-center justify-center rounded-[12px] border border-dashed border-[#002F35] bg-[#092A30] px-4 py-8 transition-colors"
-            :class="{ 'border-[#A3E5D9] bg-[#092A30]/80': dragOver }"
+            class="flex flex-col items-center justify-center rounded-[12px] border border-dashed border-cnx-card-border bg-cnx-input-bg px-4 py-8 transition-colors"
+            :class="{ 'border-[#A3E5D9] bg-cnx-input-bg/80': dragOver }"
             @dragover.prevent="dragOver = true"
             @dragleave="dragOver = false"
             @drop.prevent="handleDrop"
@@ -268,7 +268,7 @@ function handleSuccessClose() {
           <div
             v-for="f in files"
             :key="f.id"
-            class="flex items-center gap-3 rounded-[16px] border border-[#002F35] bg-[#092A30] p-4"
+            class="flex items-center gap-3 rounded-[16px] border border-cnx-card-border bg-cnx-input-bg p-4"
           >
             <!-- File icon -->
             <div class="flex size-9 shrink-0 items-center justify-center rounded-md bg-[#1a2a30]">
@@ -317,7 +317,7 @@ function handleSuccessClose() {
         </div>
 
         <!-- Buttons -->
-        <div class="flex flex-col-reverse md:flex-row md:justify-between gap-3 border-t border-[#002F35] pt-4">
+        <div class="flex flex-col-reverse md:flex-row md:justify-between gap-3 border-t border-cnx-card-border pt-4">
           <button
             class="inline-flex h-10 w-full md:w-[210px] items-center justify-center rounded-[12px] border border-[#A3E5D9] text-sm font-semibold text-white transition-all hover:bg-white/5"
             @click="router.push('/profile/documents')"
@@ -345,7 +345,7 @@ function handleSuccessClose() {
         leave-from-class="opacity-100" leave-to-class="opacity-0"
       >
         <div v-if="showSuccess" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" @click.self="handleSuccessClose">
-          <div class="mx-4 w-full max-w-[480px] rounded-[24px] border border-[#002F35] bg-[#0D2C32] px-6 pt-6 pb-6 text-center">
+          <div class="mx-4 w-full max-w-[480px] rounded-[24px] border border-cnx-card-border bg-[#0D2C32] px-6 pt-6 pb-6 text-center">
             <div class="mx-auto mb-4 flex size-14 items-center justify-center">
               <CircleCheck class="size-10 text-[#A3E5D9]" :stroke-width="1.5" />
             </div>

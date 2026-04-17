@@ -3,6 +3,7 @@ import { ChevronRight, Loader2, AlertCircle, CheckCircle2 } from 'lucide-vue-nex
 
 definePageMeta({ middleware: 'auth' })
 
+const { t } = useI18n()
 const { isAuthenticated } = useAuth()
 const { user, isKycApproved, setKycLocalApproved, initProfile, fetchSumsubAccessToken, fetchProfileExtended } = useProfile()
 
@@ -63,9 +64,9 @@ async function initSumsubSdk() {
       addViewportTag: false,
       adaptIframeHeight: true,
     })
-    .on('onError', (error: unknown) => {
+    .on('onError' as any, (error: unknown) => {
       console.error('[Sumsub] SDK error:', error)
-      sdkError.value = 'Verification encountered an error. Please try again.'
+      sdkError.value = t('sumsub.verificationError')
     })
     .onMessage((type: string, payload: unknown) => {
       if (type === 'idCheck.onApplicantStatusChanged') {
@@ -88,7 +89,7 @@ async function initSumsubSdk() {
   }
   catch (e: any) {
     console.error('[Sumsub] Init error:', e)
-    sdkError.value = e?.data?.message || e?.message || 'Failed to initialize verification. Please try again.'
+    sdkError.value = t('common.genericError')
     sdkLoading.value = false
   }
 }
@@ -130,14 +131,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="w-full overflow-hidden bg-gradient-to-t from-cnx-dark to-[#242424]">
+  <div class="w-full overflow-hidden bg-gradient-to-b from-[#161616] to-[#05191d]">
     <!-- Breadcrumbs -->
     <nav class="flex items-center gap-0.5 px-6 pt-6">
-      <NuxtLink to="/" class="text-xs text-[#707A8F] hover:text-white/70 transition-colors">Home</NuxtLink>
+      <NuxtLink to="/" class="text-xs text-[#707A8F] hover:text-white/70 transition-colors">{{ t('common.home') }}</NuxtLink>
       <ChevronRight class="size-4 shrink-0 text-[#707A8F]" :stroke-width="1.5" />
-      <NuxtLink to="/profile" class="text-xs text-[#707A8F] hover:text-white/70 transition-colors">Profile</NuxtLink>
+      <NuxtLink to="/profile" class="text-xs text-[#707A8F] hover:text-white/70 transition-colors">{{ t('common.profile') }}</NuxtLink>
       <ChevronRight class="size-4 shrink-0 text-[#707A8F]" :stroke-width="1.5" />
-      <span class="text-xs font-semibold text-[#606E80]">SumSub Verification</span>
+      <span class="text-xs font-semibold text-[#606E80]">{{ t('sumsub.breadcrumb') }}</span>
     </nav>
 
     <div class="px-6 mt-6 mb-10">
@@ -154,13 +155,13 @@ onBeforeUnmount(() => {
         <div class="flex size-16 items-center justify-center rounded-full bg-cnx-success/10">
           <CheckCircle2 class="size-8 text-cnx-success" />
         </div>
-        <h2 class="text-lg font-bold text-white">Verification Complete</h2>
-        <p class="text-sm text-white/60">Your identity has been verified successfully.</p>
+        <h2 class="text-lg font-bold text-white">{{ t('sumsub.completeTitle') }}</h2>
+        <p class="text-sm text-white/60">{{ t('sumsub.completeMessage') }}</p>
         <NuxtLink
           to="/account/summary"
           class="mt-2 flex h-10 items-center justify-center rounded-xl bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end px-8 text-sm font-semibold text-white transition-all hover:brightness-110"
         >
-          Go to Accounts
+          {{ t('sumsub.goToAccounts') }}
         </NuxtLink>
       </div>
 
@@ -172,14 +173,14 @@ onBeforeUnmount(() => {
         <div class="flex size-16 items-center justify-center rounded-full bg-cnx-error/10">
           <AlertCircle class="size-8 text-cnx-error" />
         </div>
-        <h2 class="text-lg font-bold text-white">Verification Rejected</h2>
+        <h2 class="text-lg font-bold text-white">{{ t('sumsub.rejectedTitle') }}</h2>
         <p v-if="rejectionComment" class="text-sm text-white/60 max-w-md text-center">{{ rejectionComment }}</p>
-        <p v-else class="text-sm text-white/60 max-w-md text-center">Your identity verification has been rejected. Please contact support for assistance.</p>
+        <p v-else class="text-sm text-white/60 max-w-md text-center">{{ t('sumsub.rejectedMessage') }}</p>
         <NuxtLink
           to="/profile"
           class="mt-2 flex h-10 items-center justify-center rounded-xl border border-[#A3E5D9] px-8 text-sm font-semibold text-white transition-all hover:bg-[#A3E5D9]/10"
         >
-          Back to Profile
+          {{ t('sumsub.backToProfile') }}
         </NuxtLink>
       </div>
 
@@ -191,18 +192,18 @@ onBeforeUnmount(() => {
         <div class="flex size-16 items-center justify-center rounded-full bg-cnx-error/10">
           <AlertCircle class="size-8 text-cnx-error" />
         </div>
-        <h2 class="text-lg font-bold text-white">Verification Error</h2>
+        <h2 class="text-lg font-bold text-white">{{ t('sumsub.errorTitle') }}</h2>
         <p class="text-sm text-white/60 max-w-md text-center">{{ sdkError }}</p>
         <button
           class="mt-2 flex h-10 items-center justify-center rounded-xl bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end px-8 text-sm font-semibold text-white transition-all hover:brightness-110"
           @click="retryInit"
         >
-          Try Again
+          {{ t('sumsub.tryAgain') }}
         </button>
       </div>
 
       <!-- SDK container -->
-      <div v-else class="relative min-h-[600px]">
+      <div v-else class="relative min-h-[calc(100vh-160px)]">
         <!-- Loading overlay -->
         <div
           v-if="sdkLoading"
@@ -210,7 +211,7 @@ onBeforeUnmount(() => {
         >
           <div class="flex flex-col items-center gap-3">
             <Loader2 class="size-8 animate-spin text-cnx-teal" />
-            <p class="text-sm text-white/60">Loading verification...</p>
+            <p class="text-sm text-white/60">{{ t('sumsub.loading') }}</p>
           </div>
         </div>
         <!-- Sumsub SDK mounts here -->

@@ -30,7 +30,7 @@ export function useAuthFetch() {
         ...options,
         headers,
         credentials: 'include',
-      })
+      } as any) as T
     }
     catch (e: unknown) {
       const status = (e as { statusCode?: number })?.statusCode
@@ -47,7 +47,7 @@ export function useAuthFetch() {
             ...options,
             headers,
             credentials: 'include',
-          })
+          } as any) as T
         }
 
         // Refresh failed — redirect to login

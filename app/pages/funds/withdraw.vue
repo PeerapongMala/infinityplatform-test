@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Check, ChevronDown, ChevronRight, CircleCheck, CircleX, Plus } from 'lucide-vue-next'
 import iconCoinDollar from '~/assets/images/icon-coin-dollar.svg'
+import iconCrypto from '~/assets/images/icon-crypto.png'
 import type { PaymentDetail, WithdrawPaymentSystem } from '~/types/api/withdraw'
 import type { FeeDefinition } from '~/types/api/shared'
 import { createWithdrawApi } from '~/services/api/withdraw'
@@ -17,10 +18,31 @@ const withdrawApi = createWithdrawApi(authFetch)
 // ============================================
 
 const { accounts, fetchAccounts } = useAccount()
+const { user } = useProfile()
+const clientName = computed(() => {
+  if (!user.value) return ''
+  return `${user.value.firstName || ''} ${user.value.lastName || ''}`.trim()
+})
+const route = useRoute()
 
 onMounted(async () => {
   if (accounts.value.length === 0) {
     await fetchAccounts()
+  }
+  // Auto-select account from Account Summary page
+  const loginSid = route.query.loginSid as string
+  if (loginSid) {
+    // Find the matching account to use correct loginSid format
+    const matchedAccount = withdrawableAccounts.value.find(
+      a => a.loginSid === loginSid || a.login === loginSid
+    )
+    if (matchedAccount) {
+      selectedAccountId.value = matchedAccount.loginSid || matchedAccount.login || loginSid
+      // Wait for watcher to fetch data, then auto-load payment systems
+      await fetchAvailableAmount()
+      await fetchWithdrawPaymentSystems()
+      await fetchPaymentDetails()
+    }
   }
 })
 
@@ -42,6 +64,7 @@ const submitError = ref('')
 
 // Step 1 fields
 const selectedAccountId = ref('')
+const withdrawCategory = ref<'cash' | 'bep20' | 'trc20' | ''>('')
 const selectedPaymentSystem = ref<WithdrawPaymentSystem | null>(null)
 const selectedPaymentDetail = ref<PaymentDetail | null>(null)
 
@@ -49,9 +72,61 @@ const selectedPaymentDetail = ref<PaymentDetail | null>(null)
 const withdrawPaymentSystems = ref<WithdrawPaymentSystem[]>([])
 const loadingPaymentSystems = ref(false)
 
+// Category → PSP displayName keywords (substring match)
+// Cash: fiat PSPs only. BEP20/TRC20: USDT crypto variants only (exclude USDC).
+const CATEGORY_KEYWORDS: Record<string, string[]> = {
+  cash: ['24HPay', 'Paymid', 'D24-LATAM'],
+  bep20: ['USDT BEP20'],
+  trc20: ['USDT TRC20'],
+}
+
+// PSP ID → Display Name mapping (PS01-PS17+ from FXBO backoffice "List of payment system.xlsx")
+const PSP_DISPLAY_NAMES: Record<number, string> = {
+  133: 'PS01',  // Paymid
+  132: 'PS02',  // 24HPay
+  128: 'PS03',  // Match2Pay USDC-SY
+  127: 'PS04',  // M2P USDC BEP20-SY
+  125: 'PS05',  // ABSA Bank Transfer-SY
+  119: 'PS06',  // M2P USDT BEP20-SY
+  118: 'PS07',  // M2P USDT TRC20-SY
+  115: 'PS08',  // Match2Pay USDT-SY
+  34: 'PS09',   // Match2Pay USDC
+  33: 'PS10',   // M2P USDC BEP20
+  20: 'PS11',   // Manual LAK
+  19: 'PS12',   // Manual THB
+  13: 'PS13',   // Manual USD
+  9: 'PS14',    // M2P USDT TRC20
+  8: 'PS15',    // M2P USDT BEP20
+  5: 'PS16',    // Match2Pay USDT
+  2: 'PS17',    // 5PAY Fiat
+  139: 'PS01',  // Paymid withdrawals (alias of Paymid)
+  // D24-LATAM (ID 130) — not in Excel mapping, fallback to raw displayName
+}
+
+function getPspDisplayName(ps: WithdrawPaymentSystem): string {
+  return (PSP_DISPLAY_NAMES as Record<number, string>)[ps.id!] || ps.displayName || String(ps.id)
+}
+
+// Filtered PSPs based on selected category (deduplicate by display name)
+const filteredPaymentSystems = computed(() => {
+  if (!withdrawCategory.value) return []
+  const keywords = CATEGORY_KEYWORDS[withdrawCategory.value] || []
+  const matched = withdrawPaymentSystems.value.filter(ps =>
+    keywords.some(kw => (ps.displayName || '').includes(kw))
+  )
+  const seen = new Set<string>()
+  return matched.filter(ps => {
+    const name = getPspDisplayName(ps)
+    if (seen.has(name)) return false
+    seen.add(name)
+    return true
+  })
+})
+
 // Step 2 fields
 const withdrawAmount = ref('')
 const creditedAmount = ref('')
+const creditedCurrency = ref('')
 const loadingConvert = ref(false)
 
 // Step 3 fields
@@ -63,8 +138,10 @@ const loadingPaymentDetails = ref(false)
 
 // Wallet info
 const availableAmount = ref(0)
-const minWithdrawAmount = ref(10)
+const minWithdrawAmount = ref<number | null>(null)
+const maxWithdrawAmount = ref<number | null>(null)
 const walletCurrency = ref('USD')
+const pspRuleDescription = ref('')
 
 // Fee data
 const withdrawFees = ref<FeeDefinition[]>([])
@@ -96,7 +173,11 @@ const selectedAccount = computed(() => {
 const accountDisplayLabel = computed(() => {
   const acc = selectedAccount.value
   if (!acc) return ''
-  return `${acc.login} - ${acc.type?.title || 'Standard'} (${acc.currency || 'USD'})`
+  const name = clientName.value
+  const balance = (acc.balance || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })
+  return name
+    ? `${name} | ${acc.login} (${balance} ${acc.currency || 'USD'})`
+    : `${acc.login} (${balance} ${acc.currency || 'USD'})`
 })
 
 const step1Complete = computed(() => {
@@ -138,14 +219,47 @@ watch(selectedAccountId, async () => {
     await fetchWithdrawPaymentSystems()
     await fetchPaymentDetails()
   }
+  withdrawCategory.value = ''
   selectedPaymentSystem.value = null
   selectedPaymentDetail.value = null
 })
 
-watch(selectedPaymentSystem, () => {
+// Reset PSP when category changes, auto-select if only 1 PSP
+watch(withdrawCategory, () => {
+  selectedPaymentSystem.value = null
+  selectedPaymentDetail.value = null
+  // Auto-select if only 1 PSP in this category
+  if (withdrawCategory.value && filteredPaymentSystems.value.length === 1) {
+    selectedPaymentSystem.value = filteredPaymentSystems.value[0] as any
+  }
+})
+
+watch(selectedPaymentSystem, async () => {
   selectedPaymentDetail.value = null
   withdrawAmount.value = ''
   creditedAmount.value = ''
+  creditedCurrency.value = ''
+  minWithdrawAmount.value = null
+  maxWithdrawAmount.value = null
+  pspRuleDescription.value = ''
+  // Fetch min/max for new payment system
+  if (selectedPaymentSystem.value && selectedAccountId.value) {
+    try {
+      const result = await withdrawApi.getWithdrawalDetail({
+        loginSid: selectedAccountId.value,
+        amount: 0,
+        currency: selectedAccount.value?.currency || 'USD',
+        paymentDetailsId: null,
+        paymentSystemId: selectedPaymentSystem.value.id ?? null,
+      })
+      if (result.minAmount != null) minWithdrawAmount.value = result.minAmount
+      if (result.maxAmount != null) maxWithdrawAmount.value = result.maxAmount
+      if (result.ruleDescription) pspRuleDescription.value = result.ruleDescription
+    }
+    catch {
+      // min/max not available — non-critical, continue without
+    }
+  }
 })
 
 // Convert amount when withdraw amount changes (debounced)
@@ -154,6 +268,7 @@ watch(withdrawAmount, (val) => {
   if (convertTimeout) clearTimeout(convertTimeout)
   if (!val || Number(val) <= 0) {
     creditedAmount.value = ''
+  creditedCurrency.value = ''
     return
   }
   convertTimeout = setTimeout(() => {
@@ -167,15 +282,15 @@ watch(withdrawAmount, (val) => {
 
 async function fetchAvailableAmount() {
   if (!selectedAccountId.value) return
+  const accountBalance = selectedAccount.value?.balance ?? 0
+  walletCurrency.value = selectedAccount.value?.currency || 'USD'
   try {
     const result = await withdrawApi.getAvailableAmount(selectedAccountId.value)
-    availableAmount.value = result.availableAmount ?? 0
-    walletCurrency.value = selectedAccount.value?.currency || 'USD'
+    const apiAmount = result.availableAmount ?? 0
+    availableAmount.value = apiAmount > 0 ? apiAmount : accountBalance
   }
   catch {
-    availableAmount.value = 0
-    walletCurrency.value = selectedAccount.value?.currency || 'USD'
-    errors.value.account = t('common.errorLoadFailed')
+    availableAmount.value = accountBalance
   }
 }
 
@@ -185,7 +300,7 @@ async function fetchWithdrawPaymentSystems() {
   try {
     const WITHDRAW_ALLOWED_IDS = [130, 132, 8, 9, 133, 139]
     const systems = await withdrawApi.getPaymentSystemsByAccount(selectedAccountId.value)
-    withdrawPaymentSystems.value = systems.filter(s => WITHDRAW_ALLOWED_IDS.includes(s.id))
+    withdrawPaymentSystems.value = systems.filter(s => s.id != null && WITHDRAW_ALLOWED_IDS.includes(s.id))
   }
   catch {
     withdrawPaymentSystems.value = []
@@ -235,6 +350,11 @@ async function convertWithdrawAmount() {
       minWithdrawAmount.value = result.minAmount
     }
 
+    // Store vendor currency from API (the currency PSP actually pays out)
+    if (result.vendorCurrency) {
+      creditedCurrency.value = result.vendorCurrency
+    }
+
     // Calculate credited amount from rate or use same amount
     if (result.rate && result.rate !== 1) {
       creditedAmount.value = String((Number(withdrawAmount.value) * result.rate).toFixed(2))
@@ -253,8 +373,9 @@ async function convertWithdrawAmount() {
     }
   }
   catch {
-    creditedAmount.value = withdrawAmount.value
-    errors.value.amount = t('common.errorLoadFailed')
+    creditedAmount.value = ''
+  creditedCurrency.value = ''
+    errors.value.amount = t('withdraw.convertError')
   }
   finally {
     loadingConvert.value = false
@@ -276,6 +397,7 @@ async function fetchWithdrawFees() {
   }
   catch {
     withdrawFees.value = []
+    // fees not available — non-critical, continue without
   }
   finally {
     loadingFees.value = false
@@ -317,12 +439,16 @@ function validateStep2(): boolean {
     errors.value.amount = t('withdraw.amountInvalid')
     return false
   }
-  if (minWithdrawAmount.value > 0 && amount < minWithdrawAmount.value) {
+  if (minWithdrawAmount.value != null && amount < minWithdrawAmount.value) {
     errors.value.amount = t('withdraw.minAmountError', { amount: minWithdrawAmount.value.toFixed(2), currency: walletCurrency.value })
     return false
   }
+  if (maxWithdrawAmount.value != null && maxWithdrawAmount.value > 0 && amount > maxWithdrawAmount.value) {
+    errors.value.amount = t('withdraw.maxAmountError', { amount: maxWithdrawAmount.value.toFixed(2), currency: walletCurrency.value })
+    return false
+  }
   if (availableAmount.value > 0 && amount > availableAmount.value) {
-    errors.value.amount = t('withdraw.maxAmountError', { amount: availableAmount.value.toFixed(2), currency: walletCurrency.value })
+    errors.value.amount = t('withdraw.insufficientBalance', { amount: availableAmount.value.toFixed(2), currency: walletCurrency.value })
     return false
   }
   return true
@@ -365,19 +491,19 @@ async function handleConfirm() {
     // Use multi-step Symfony form flow via server route
     const result = await $fetch<{ success?: boolean; transactionId?: string | null; error?: string; fieldErrors?: string[] }>('/api/withdraw-flow', {
       method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken.value}` },
       body: {
         account: selectedAccountId.value,
         paymentSystemId: selectedPaymentSystem.value.id,
         paymentSystemName: selectedPaymentSystem.value.displayName,
         amount: withdrawAmount.value,
         paymentDetailsId: selectedPaymentDetail.value?.id || '',
-        token: accessToken.value,
       },
       signal: controller.signal,
     })
 
     if (result.error) {
-      submitError.value = result.error
+      submitError.value = t('withdraw.submitErrorDetail')
       return
     }
 
@@ -409,6 +535,7 @@ function handleDone() {
   selectedPaymentDetail.value = null
   withdrawAmount.value = ''
   creditedAmount.value = ''
+  creditedCurrency.value = ''
   confirmChecked.value = false
 }
 
@@ -422,11 +549,16 @@ function selectAccount(loginSid: string) {
   errors.value.account = ''
 }
 
-function selectPaymentSystem(ps: WithdrawPaymentSystem) {
+function selectWithdrawCategory(cat: 'cash' | 'bep20' | 'trc20') {
   if (!selectedAccountId.value) {
     showAccountAlert.value = true
     return
   }
+  withdrawCategory.value = withdrawCategory.value === cat ? '' : cat
+  errors.value.withdrawType = ''
+}
+
+function selectPaymentSystem(ps: WithdrawPaymentSystem) {
   selectedPaymentSystem.value = selectedPaymentSystem.value?.id === ps.id ? null : ps
   errors.value.withdrawType = ''
 }
@@ -461,19 +593,20 @@ function onStepLeave(el: Element, done: () => void) {
   setTimeout(done, 210)
 }
 
-// Withdraw type display label for review
+// Withdraw type display label for review (PS01-PS17+ mapping)
 const withdrawTypeLabel = computed(() => {
-  return selectedPaymentSystem.value?.displayName || ''
+  if (!selectedPaymentSystem.value) return ''
+  return getPspDisplayName(selectedPaymentSystem.value)
 })
 
-// Payout currency (what the user receives)
+// Payout currency (what the user receives) — prefer vendorCurrency from API
 const payoutCurrency = computed(() => {
-  return selectedPaymentSystem.value?.currencies?.[0] || selectedAccount.value?.currency || 'USD'
+  return creditedCurrency.value || selectedPaymentSystem.value?.currencies?.[0] || selectedAccount.value?.currency || 'USD'
 })
 </script>
 
 <template>
-  <div class="min-h-[calc(100vh-64px)] bg-gradient-to-b from-[#161616] to-[#05191D] pb-8">
+  <div class="min-h-[calc(100vh-64px)] bg-gradient-to-b from-cnx-page-bg-start to-cnx-page-bg-end pb-8">
     <!-- Page Header -->
     <div class="px-4 md:px-6 pt-5 pb-2">
       <!-- Breadcrumb -->
@@ -541,7 +674,7 @@ const payoutCurrency = computed(() => {
       </div>
 
       <!-- Content Card -->
-      <div class="w-full md:w-[764px] mx-4 md:mx-0 rounded-[24px] border border-[#002F35] bg-[rgba(0,71,80,0.2)]">
+      <div class="w-full md:w-[764px] mx-4 md:mx-0 rounded-[24px] border border-cnx-card-border bg-[rgba(0,71,80,0.2)]">
         <!-- ========================================
              Step 1: Initial Information
              ======================================== -->
@@ -555,10 +688,10 @@ const payoutCurrency = computed(() => {
                 </label>
                 <div class="relative">
                   <button
-                    class="flex h-10 w-full items-center justify-between rounded-[12px] border bg-[#092a30] px-4 text-left text-sm transition-all"
+                    class="flex h-10 w-full items-center justify-between rounded-[12px] border bg-cnx-input-bg px-4 text-left text-sm transition-all"
                     :class="showAccountDropdown || selectedAccountId
                       ? 'border-[#A3E5D9]'
-                      : 'border-[#002F35]'"
+                      : 'border-cnx-card-border'"
                     @click="showAccountDropdown = !showAccountDropdown"
                   >
                     <span :class="selectedAccountId ? 'text-white' : 'text-white/50'">
@@ -580,7 +713,7 @@ const payoutCurrency = computed(() => {
                   >
                     <div
                       v-if="showAccountDropdown"
-                      class="absolute z-20 mt-1 w-full rounded-[12px] border border-[#002F35] bg-[#092A30] py-1 shadow-xl"
+                      class="absolute z-20 mt-1 w-full rounded-[12px] border border-cnx-card-border bg-cnx-input-bg py-1 shadow-xl"
                     >
                       <button
                         v-for="acc in withdrawableAccounts"
@@ -589,8 +722,7 @@ const payoutCurrency = computed(() => {
                         :class="selectedAccountId === (acc.loginSid || acc.login) ? 'text-cnx-primary-light' : 'text-white'"
                         @click="selectAccount(acc.loginSid || acc.login || '')"
                       >
-                        <span>{{ acc.login }} - {{ acc.type?.title || 'Standard' }} ({{ acc.currency || 'USD' }})</span>
-                        <span class="text-white/50">${{ (acc.balance || 0).toLocaleString() }}</span>
+                        <span>{{ clientName ? `${clientName} | ` : '' }}{{ acc.login }} ({{ (acc.balance || 0).toLocaleString(undefined, { minimumFractionDigits: 2 }) }} {{ acc.currency || 'USD' }})</span>
                       </button>
                       <div v-if="withdrawableAccounts.length === 0" class="px-4 py-3 text-sm text-white/40">
                         {{ t('common.noAccountsAvailable') }}
@@ -601,7 +733,7 @@ const payoutCurrency = computed(() => {
                 <p v-if="errors.account" class="mt-1 text-xs text-cnx-error">{{ errors.account }}</p>
               </div>
 
-              <!-- Withdraw With (Payment Systems from API) -->
+              <!-- Withdraw With — Category selection (Cash / BEP20 / TRC20) -->
               <div>
                 <label class="mb-2 block text-sm font-normal text-white">
                   {{ t('withdraw.withdrawWith') }}
@@ -611,35 +743,102 @@ const payoutCurrency = computed(() => {
                   {{ t('withdraw.loadingPaymentSystems') || 'Loading...' }}
                 </div>
 
-                <div v-else class="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
+                <div v-else class="flex flex-col gap-4">
+                  <!-- 3 Category buttons -->
+                  <div class="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-6">
+                    <!-- Cash -->
+                    <button
+                      class="flex w-full items-center gap-2 rounded-[16px] border bg-cnx-input-bg p-4 text-left transition-all"
+                      :class="withdrawCategory === 'cash' ? 'border-[#A3E5D9]' : 'border-cnx-card-border hover:border-white/30'"
+                      @click="selectWithdrawCategory('cash')"
+                    >
+                      <div class="flex shrink-0 items-center rounded-full bg-white/10 p-1">
+                        <div class="flex items-center justify-center rounded-full bg-white/10 p-1.5">
+                          <img :src="iconCoinDollar" alt="" class="size-5" />
+                        </div>
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <p class="text-sm font-semibold leading-4 text-white">{{ t('withdraw.cash') }}</p>
+                      </div>
+                      <div
+                        class="flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors"
+                        :class="withdrawCategory === 'cash' ? 'border-cnx-primary-light bg-cnx-primary-light' : 'border-cnx-primary-light'"
+                      >
+                        <Check v-if="withdrawCategory === 'cash'" class="size-3 text-cnx-dark" :stroke-width="3" />
+                      </div>
+                    </button>
+
+                    <!-- BEP20 -->
+                    <button
+                      class="flex w-full items-start gap-2 rounded-[16px] border bg-cnx-input-bg p-4 text-left transition-all"
+                      :class="withdrawCategory === 'bep20' ? 'border-[#A3E5D9]' : 'border-cnx-card-border hover:border-white/30'"
+                      @click="selectWithdrawCategory('bep20')"
+                    >
+                      <div class="flex shrink-0 items-center rounded-full bg-white/10 p-1">
+                        <div class="flex items-center justify-center rounded-full bg-white/10 p-1.5">
+                          <img :src="iconCrypto" alt="" class="size-5" />
+                        </div>
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <p class="text-sm font-semibold leading-4 text-white">{{ t('withdraw.bep20') }}</p>
+                        <p class="mt-1 text-xs leading-4 text-[#9FA6B4]">{{ t('withdraw.bep20Desc') }}</p>
+                      </div>
+                      <div
+                        class="flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors"
+                        :class="withdrawCategory === 'bep20' ? 'border-cnx-primary-light bg-cnx-primary-light' : 'border-cnx-primary-light'"
+                      >
+                        <Check v-if="withdrawCategory === 'bep20'" class="size-3 text-cnx-dark" :stroke-width="3" />
+                      </div>
+                    </button>
+
+                    <!-- TRC20 -->
+                    <button
+                      class="flex w-full items-start gap-2 rounded-[16px] border bg-cnx-input-bg p-4 text-left transition-all"
+                      :class="withdrawCategory === 'trc20' ? 'border-[#A3E5D9]' : 'border-cnx-card-border hover:border-white/30'"
+                      @click="selectWithdrawCategory('trc20')"
+                    >
+                      <div class="flex shrink-0 items-center rounded-full bg-white/10 p-1">
+                        <div class="flex items-center justify-center rounded-full bg-white/10 p-1.5">
+                          <img :src="iconCrypto" alt="" class="size-5" />
+                        </div>
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <p class="text-sm font-semibold leading-4 text-white">{{ t('withdraw.trc20') }}</p>
+                        <p class="mt-1 text-xs leading-4 text-[#9FA6B4]">{{ t('withdraw.trc20Desc') }}</p>
+                      </div>
+                      <div
+                        class="flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors"
+                        :class="withdrawCategory === 'trc20' ? 'border-cnx-primary-light bg-cnx-primary-light' : 'border-cnx-primary-light'"
+                      >
+                        <Check v-if="withdrawCategory === 'trc20'" class="size-3 text-cnx-dark" :stroke-width="3" />
+                      </div>
+                    </button>
+                  </div>
+
+                </div>
+
+                <p v-if="errors.withdrawType" class="mt-1 text-xs text-cnx-error">{{ errors.withdrawType }}</p>
+              </div>
+
+              <!-- Payment Method (PSP list for selected category) -->
+              <div v-if="withdrawCategory && filteredPaymentSystems.length > 0">
+                <label class="mb-2 block text-sm font-normal text-white">
+                  {{ t('withdraw.paymentMethod') }}
+                </label>
+                <div class="flex flex-col gap-3">
                   <button
-                    v-for="ps in withdrawPaymentSystems"
-                    :key="ps.id"
-                    class="flex w-full items-center gap-2 rounded-[16px] border bg-[#092A30] p-4 text-left transition-all"
-                    :class="[
-                      selectedPaymentSystem?.id === ps.id
-                        ? 'border-cnx-primary-light'
-                        : errors.withdrawType
-                          ? 'border-cnx-error'
-                          : 'border-[#002F35] hover:border-white/30'
-                    ]"
+                    v-for="ps in filteredPaymentSystems"
+                    :key="ps.id!"
+                    class="flex w-full items-center gap-3 rounded-[16px] border bg-cnx-input-bg p-4 text-left transition-all"
+                    :class="selectedPaymentSystem?.id === ps.id ? 'border-[#A3E5D9]' : 'border-cnx-card-border hover:border-white/30'"
                     @click="selectPaymentSystem(ps)"
                   >
                     <div class="flex shrink-0 items-center rounded-full bg-white/10 p-1">
                       <div class="flex items-center justify-center rounded-full bg-white/10 p-1.5">
-                        <img
-                          v-if="ps.logo"
-                          :src="ps.logo"
-                          :alt="ps.displayName"
-                          class="size-5 object-contain"
-                        >
-                        <img v-else :src="iconCoinDollar" alt="" class="size-5" />
+                        <img :src="iconCoinDollar" alt="" class="size-5" />
                       </div>
                     </div>
-                    <div class="flex-1 min-w-0">
-                      <p class="text-sm font-semibold text-white truncate">{{ ps.displayName }}</p>
-                      <p v-if="ps.description" class="text-xs text-[#9FA6B4] truncate">{{ ps.description }}</p>
-                    </div>
+                    <p class="flex-1 min-w-0 text-sm font-semibold text-white">{{ getPspDisplayName(ps) }}</p>
                     <div
                       class="flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors"
                       :class="selectedPaymentSystem?.id === ps.id ? 'border-cnx-primary-light bg-cnx-primary-light' : 'border-cnx-primary-light'"
@@ -648,12 +847,7 @@ const payoutCurrency = computed(() => {
                     </div>
                   </button>
                 </div>
-
-                <div v-if="!loadingPaymentSystems && withdrawPaymentSystems.length === 0 && selectedAccountId" class="py-4 text-center text-sm text-white/40">
-                  {{ t('withdraw.noPaymentSystems') }}
                 </div>
-                <p v-if="errors.withdrawType" class="mt-1 text-xs text-cnx-error">{{ errors.withdrawType }}</p>
-              </div>
 
               <!-- Withdraw To (Payment Detail) -->
               <div>
@@ -664,10 +858,10 @@ const payoutCurrency = computed(() => {
                   <!-- Dropdown -->
                   <div class="relative flex-1">
                     <button
-                      class="flex h-10 w-full items-center justify-between rounded-[12px] border bg-[#092a30] px-4 text-left text-sm transition-all"
+                      class="flex h-10 w-full items-center justify-between rounded-[12px] border bg-cnx-input-bg px-4 text-left text-sm transition-all"
                       :class="showPaymentDetailDropdown || selectedPaymentDetail
                         ? 'border-[#A3E5D9]'
-                        : 'border-[#002F35]'"
+                        : 'border-cnx-card-border'"
                       @click="selectedAccountId ? (showPaymentDetailDropdown = !showPaymentDetailDropdown) : (showAccountAlert = true)"
                     >
                       <span :class="selectedPaymentDetail ? 'text-white' : 'text-white/50'">
@@ -689,11 +883,11 @@ const payoutCurrency = computed(() => {
                     >
                       <div
                         v-if="showPaymentDetailDropdown"
-                        class="absolute z-20 mt-1 w-full rounded-[12px] border border-[#002F35] bg-[#092A30] py-1 shadow-xl"
+                        class="absolute z-20 mt-1 w-full rounded-[12px] border border-cnx-card-border bg-cnx-input-bg py-1 shadow-xl"
                       >
                         <button
                           v-for="pd in matchedPaymentDetails"
-                          :key="pd.id"
+                          :key="pd.id!"
                           class="flex w-full items-center px-4 py-3 text-left text-sm transition-colors hover:bg-white/5"
                           :class="selectedPaymentDetail?.id === pd.id ? 'text-cnx-primary-light' : 'text-white'"
                           @click="selectPaymentDetail(pd)"
@@ -727,7 +921,7 @@ const payoutCurrency = computed(() => {
             </div>
 
             <!-- Button section -->
-            <div class="flex justify-end border-t border-[#002F35] p-4 md:p-6">
+            <div class="flex justify-end border-t border-cnx-card-border p-4 md:p-6">
               <button
                 class="relative flex h-10 w-full md:w-[210px] items-center justify-center overflow-hidden rounded-[12px] text-sm font-semibold text-white transition-all hover:brightness-110 disabled:opacity-40 disabled:pointer-events-none"
                 :disabled="!step1Complete"
@@ -751,8 +945,8 @@ const payoutCurrency = computed(() => {
                     {{ t('withdraw.withdrawAmount') }}
                   </label>
                   <div
-                    class="relative flex h-10 items-center rounded-[12px] border bg-[#092a30] px-4 transition-colors"
-                    :class="withdrawAmount && Number(withdrawAmount) > 0 ? 'border-[#A3E5D9]' : 'border-[#002F35]'"
+                    class="relative flex h-10 items-center rounded-[12px] border bg-cnx-input-bg px-4 transition-colors"
+                    :class="withdrawAmount && Number(withdrawAmount) > 0 ? 'border-[#A3E5D9]' : 'border-cnx-card-border'"
                   >
                     <input
                       v-model="withdrawAmount"
@@ -767,7 +961,8 @@ const payoutCurrency = computed(() => {
                   <p v-if="errors.amount" class="mt-1 text-xs text-cnx-error">{{ errors.amount }}</p>
                   <div class="mt-2 space-y-1 text-xs text-[#C7C7C7]">
                     <p>{{ t('withdraw.walletInfo', { wallet: selectedAccount?.login || '', amount: (availableAmount ?? 0).toFixed(2), currency: walletCurrency }) }}</p>
-                    <p>{{ t('withdraw.minAmount', { amount: (minWithdrawAmount ?? 0).toFixed(2), currency: walletCurrency }) }}</p>
+                    <p v-if="minWithdrawAmount != null" class="text-[#F59E0B]">{{ t('withdraw.minAmount', { amount: minWithdrawAmount.toFixed(2), currency: walletCurrency }) }}</p>
+                    <p v-if="pspRuleDescription" class="text-white/40">{{ pspRuleDescription }}</p>
                   </div>
                 </div>
 
@@ -777,8 +972,8 @@ const payoutCurrency = computed(() => {
                     {{ t('withdraw.creditedAmount') }}
                   </label>
                   <div
-                    class="relative flex h-10 items-center rounded-[12px] border bg-[#092a30] px-4 transition-colors"
-                    :class="creditedAmount && Number(creditedAmount) > 0 ? 'border-[#A3E5D9]' : 'border-[#002F35]'"
+                    class="relative flex h-10 items-center rounded-[12px] border bg-cnx-input-bg px-4 transition-colors"
+                    :class="creditedAmount && Number(creditedAmount) > 0 ? 'border-[#A3E5D9]' : 'border-cnx-card-border'"
                   >
                     <input
                       :value="loadingConvert ? '...' : creditedAmount"
@@ -795,7 +990,7 @@ const payoutCurrency = computed(() => {
             </div>
 
             <!-- Button section -->
-            <div class="flex flex-col-reverse md:flex-row md:justify-between gap-3 border-t border-[#002F35] p-4 md:p-6">
+            <div class="flex flex-col-reverse md:flex-row md:justify-between gap-3 border-t border-cnx-card-border p-4 md:p-6">
               <button
                 class="inline-flex h-10 w-full md:w-[210px] items-center justify-center rounded-[12px] border border-[#A3E5D9] text-sm font-semibold text-white transition-all hover:bg-white/5"
                 @click="goBack"
@@ -874,7 +1069,7 @@ const payoutCurrency = computed(() => {
             </div>
 
             <!-- Button section -->
-            <div class="flex flex-col-reverse md:flex-row md:justify-between gap-3 border-t border-[#002F35] p-4 md:p-6">
+            <div class="flex flex-col-reverse md:flex-row md:justify-between gap-3 border-t border-cnx-card-border p-4 md:p-6">
               <button
                 class="inline-flex h-10 w-full md:w-[210px] items-center justify-center rounded-[12px] border border-[#A3E5D9] text-sm font-semibold text-white transition-all hover:bg-white/5"
                 :disabled="submitting"
@@ -941,7 +1136,7 @@ const payoutCurrency = computed(() => {
               </div>
 
               <!-- Actions -->
-              <div class="flex justify-center border-t border-[#002F35] pt-6">
+              <div class="flex justify-center border-t border-cnx-card-border pt-6">
                 <button
                   class="relative overflow-hidden rounded-[12px] px-4 py-3 text-sm font-semibold text-white transition-all hover:brightness-110"
                   @click="goToHistory"
@@ -995,7 +1190,7 @@ const payoutCurrency = computed(() => {
         leave-from-class="opacity-100" leave-to-class="opacity-0"
       >
         <div v-if="showAccountAlert" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" @click.self="showAccountAlert = false">
-          <div class="mx-4 w-full max-w-[420px] rounded-[24px] border border-[#002F35] bg-[#0D2C32] px-6 pt-6 pb-6 text-center">
+          <div class="mx-4 w-full max-w-[420px] rounded-[24px] border border-cnx-card-border bg-[#0D2C32] px-6 pt-6 pb-6 text-center">
             <div class="mx-auto mb-4 flex size-14 items-center justify-center">
               <CircleX class="size-10 text-[#F59E0B]" :stroke-width="1.5" />
             </div>

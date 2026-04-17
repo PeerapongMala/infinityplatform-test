@@ -4,52 +4,69 @@ import badgeImg from '~/assets/images/badge-deposit-100k.png'
 import iconCheckCircle from '~/assets/images/icon-check-circle.svg'
 import iconHourglass from '~/assets/images/icon-hourglass.svg'
 
-// Mock profile data
-const profile = {
-  name: 'Philip Rosenbaum',
-  clientId: '26345',
-  avatar: defaultAvatarImg,
-  kycStatus: 'Approved' as const,
-  paymentStatus: 'Approved' as const,
-  twoFaStatus: 'Not Enable' as const,
-}
+const { t } = useI18n()
+const { user, profileStatuses, personalDetails, loading, fetchProfileExtended } = useProfile()
+
+// Fetch profile data if not already loaded
+onMounted(async () => {
+  if (!user.value) {
+    try {
+      await fetchProfileExtended()
+    }
+    catch {
+      // Error is handled in composable
+    }
+  }
+})
+
+const displayName = computed(() => {
+  const first = personalDetails.value.firstName
+  const last = personalDetails.value.lastName
+  if (!first && !last) return ''
+  return `${first} ${last}`.trim()
+})
 
 // Action buttons for funds management
-const actionButtons = [
-  { label: 'Deposit', to: '/funds/deposit' },
-  { label: 'Transfer', to: '/funds/transfer' },
-  { label: 'Withdraw', to: '/funds/withdraw' },
-  { label: 'History', to: '/funds/history' },
-]
+const actionButtons = computed(() => [
+  { label: t('dashboard.deposit'), to: '/funds/deposit' },
+  { label: t('dashboard.transfer'), to: '/funds/transfer' },
+  { label: t('dashboard.withdraw'), to: '/funds/withdraw' },
+  { label: t('dashboard.history'), to: '/funds/history' },
+])
 </script>
 
 <template>
   <div
-    class="flex flex-col gap-6 rounded-2xl border border-[#002f35] bg-gradient-to-r from-[rgba(19,52,56,0.6)] to-[rgba(35,37,38,0.6)] p-4 md:p-6 md:flex-row md:items-center md:justify-between"
+    class="flex flex-col gap-4 rounded-2xl border border-cnx-card-border bg-gradient-to-r from-[rgba(19,52,56,0.6)] to-[rgba(35,37,38,0.6)] p-4 lg:p-6 lg:flex-row lg:items-center lg:justify-between"
   >
     <!-- Left side: Avatar + Info -->
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
       <!-- Avatar -->
       <div class="size-[90px] shrink-0 overflow-hidden rounded-full">
         <img
-          :src="profile.avatar"
+          :src="defaultAvatarImg"
           alt="Profile avatar"
           class="size-full object-cover"
         />
       </div>
 
       <!-- Info -->
-      <div class="flex flex-col gap-2">
+      <div v-if="loading && !user" class="flex flex-col gap-2">
+        <div class="h-4 w-24 animate-pulse rounded bg-white/10" />
+        <div class="h-8 w-48 animate-pulse rounded bg-white/10" />
+        <div class="h-4 w-64 animate-pulse rounded bg-white/10" />
+      </div>
+      <div v-else class="flex flex-col gap-2">
         <!-- Client ID -->
         <div class="flex items-center gap-1">
-          <span class="text-sm text-[#9fa6b4]">Client ID :</span>
-          <span class="text-sm font-medium text-white">{{ profile.clientId }}</span>
+          <span class="text-sm text-[#9fa6b4]">{{ t('dashboard.clientId') }}</span>
+          <span class="text-sm font-medium text-white">{{ personalDetails.clientId }}</span>
         </div>
 
         <!-- Name + Badge -->
         <div class="flex items-center gap-2">
-          <h2 class="text-2xl font-semibold leading-[38px] text-white md:text-[32px]">
-            {{ profile.name }}
+          <h2 class="text-xl font-semibold leading-[30px] text-white sm:text-2xl sm:leading-[38px] lg:text-[32px]">
+            {{ displayName }}
           </h2>
           <img
             :src="badgeImg"
@@ -59,39 +76,30 @@ const actionButtons = [
         </div>
 
         <!-- Status Row -->
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-          <!-- KYC Status -->
-          <div class="flex items-center gap-1">
-            <span class="text-sm text-[#9fa6b4]">KYC status :</span>
-            <span class="text-sm font-medium text-cnx-primary-light">{{ profile.kycStatus }}</span>
-            <img :src="iconCheckCircle" alt="Approved" class="size-4 shrink-0" />
-          </div>
-
-          <!-- Separator -->
-          <div class="mx-0 hidden h-[18px] w-px bg-[#9fa6b4]/40 sm:block" />
-
-          <!-- Payment Details -->
-          <div class="flex items-center gap-1">
-            <span class="text-sm text-[#9fa6b4]">Payment Details :</span>
-            <span class="text-sm font-medium text-cnx-primary-light">{{ profile.paymentStatus }}</span>
-            <img :src="iconCheckCircle" alt="Approved" class="size-4 shrink-0" />
-          </div>
-
-          <!-- Separator -->
-          <div class="mx-0 hidden h-[18px] w-px bg-[#9fa6b4]/40 sm:block" />
-
-          <!-- 2FA Status -->
-          <div class="flex items-center gap-1">
-            <span class="text-sm text-[#9fa6b4]">2FA Authentication :</span>
-            <span class="text-sm font-medium text-white">{{ profile.twoFaStatus }}</span>
-            <img :src="iconHourglass" alt="Not enabled" class="size-4 shrink-0" />
-          </div>
+        <div class="flex flex-wrap gap-x-4 gap-y-1 items-center">
+          <template v-for="(status, index) in profileStatuses" :key="status.label">
+            <div v-if="index > 0" class="hidden h-[18px] w-px bg-[#9fa6b4]/40 sm:block" />
+            <div class="flex items-center gap-1">
+              <span class="text-xs sm:text-sm text-[#9fa6b4]">{{ status.label }} :</span>
+              <span
+                class="text-xs sm:text-sm font-medium"
+                :class="status.approved ? 'text-cnx-primary-light' : 'text-white'"
+              >
+                {{ status.value }}
+              </span>
+              <img
+                :src="status.approved ? iconCheckCircle : iconHourglass"
+                :alt="status.value"
+                class="size-4 shrink-0"
+              />
+            </div>
+          </template>
         </div>
       </div>
     </div>
 
     <!-- Right side: 2x2 button grid -->
-    <div class="grid grid-cols-2 gap-2.5 md:w-auto md:min-w-[267px]">
+    <div class="grid grid-cols-2 gap-2.5 lg:w-auto lg:min-w-[267px]">
       <NuxtLink
         v-for="action in actionButtons"
         :key="action.label"

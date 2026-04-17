@@ -23,16 +23,17 @@ export interface UserDefinition {
   notificationPreferences: string[]
 }
 
-export interface ProfileExtendedDefinition {
-  user: UserDefinition
-  blockers: ProfileBlocker[]
-  kycProviders: KycProviderStatus[]
-  configurations?: { changeEmailVerification: boolean } | null
+export interface ProfileBlockersDefinition {
+  hasUploadConfigBlockers: boolean
+  hasCompanyDocumentBlockers: boolean
+  uploadConfigBlockers: number[]
 }
 
-export interface ProfileBlocker {
-  type: string
-  message: string | null
+export interface ProfileExtendedDefinition {
+  user: UserDefinition
+  blockers: ProfileBlockersDefinition
+  kycProviders: KycProviderStatus[]
+  configurations?: { changeEmailVerification: boolean } | null
 }
 
 export interface KycProviderStatus {

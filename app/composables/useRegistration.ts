@@ -33,7 +33,7 @@ export function useRegistration() {
       registrationResponse.value = response
       return response
     } catch (e: any) {
-      error.value = e?.data?.message || null
+      error.value = useNuxtApp().$i18n.t('register.registerError')
       throw e
     } finally {
       loading.value = false
@@ -55,7 +55,7 @@ export function useRegistration() {
       const response = await registrationApi.sendPinByToken({ token: registrationToken.value })
       return response
     } catch (e: any) {
-      error.value = e?.data?.message || null
+      error.value = useNuxtApp().$i18n.t('register.resendPinError')
       throw e
     } finally {
       loading.value = false

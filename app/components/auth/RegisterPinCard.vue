@@ -11,7 +11,7 @@ const { registrationToken, sendPin, confirmPin, loading, error: registrationErro
 
 // PIN input
 const pinDigits = ref(['', '', '', ''])
-const pinRefs = ref<HTMLInputElement[]>([])
+const pinRefs = ref<any[]>([])
 
 const pinError = ref('')
 const networkError = ref('')
@@ -145,7 +145,7 @@ async function handleConfirm() {
           <input
             v-for="(_, index) in 4"
             :key="index"
-            :ref="(el) => { if (el) pinRefs[index] = el as HTMLInputElement }"
+            :ref="(el: any) => { if (el) pinRefs[index] = el as HTMLInputElement }"
             :value="pinDigits[index]"
             type="text"
             inputmode="text"

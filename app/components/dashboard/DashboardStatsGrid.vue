@@ -1,4 +1,6 @@
 <script setup lang="ts">
+const { t } = useI18n()
+
 interface StatColumn {
   label: string
   value: string
@@ -13,29 +15,77 @@ interface StatCard {
   displayUnit?: string
 }
 
-// Mock data for the stats grid
-const stats: StatCard[] = [
+const { accounts, liveAccounts, loading, fetchAccountsIfNeeded } = useAccount()
+const { accessToken } = useAuth()
+
+const stackupPoints = ref(0)
+const selfLotMtd = ref(0)
+const selfDepositMtd = ref(0)
+
+onMounted(async () => {
+  try {
+    await fetchAccountsIfNeeded()
+  }
+  catch {
+    // Error handled in composable
+  }
+
+  if (!accessToken.value) return
+  const headers = { Authorization: `Bearer ${accessToken.value}` }
+
+  // Fetch stackup points + challenge profile in parallel
+  const [stackupResult, profileResult] = await Promise.allSettled([
+    $fetch<{ currentPoints: number }>('/api/stackup-points', { headers }),
+    $fetch<{ success: boolean; data: { self_lot_mtd: number; self_deposit_mtd: number } }>('/api/challenge/profile-summary', { headers }),
+  ])
+
+  if (stackupResult.status === 'fulfilled') {
+    stackupPoints.value = stackupResult.value.currentPoints
+  }
+  if (profileResult.status === 'fulfilled' && profileResult.value.success) {
+    selfLotMtd.value = profileResult.value.data.self_lot_mtd
+    selfDepositMtd.value = profileResult.value.data.self_deposit_mtd
+  }
+})
+
+const formatCurrency = (value: number) => {
+  return '$' + value.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+}
+
+const totalBalance = computed(() =>
+  liveAccounts.value.reduce((sum, a) => sum + (a.balance || 0), 0)
+)
+
+const walletAccounts = computed(() =>
+  accounts.value.filter(a => a.type?.category === 'wallet')
+)
+
+const eWalletBalance = computed(() =>
+  walletAccounts.value.reduce((sum, a) => sum + (a.balance || 0), 0)
+)
+
+const stats = computed<StatCard[]>(() => [
   {
-    title: 'TOTAL TRADE VOL.',
+    title: t('dashboard.totalTradeVol'),
     columns: [
-      { label: 'Lots', value: '355', unit: 'Points' },
-      { label: 'Deposits', value: '355', unit: 'Points' },
+      { label: t('dashboard.lots'), value: selfLotMtd.value.toLocaleString('en-US', { maximumFractionDigits: 2 }) },
+      { label: t('dashboard.deposits'), value: formatCurrency(selfDepositMtd.value) },
     ],
   },
   {
-    title: 'STACK UP POINTS',
-    displayValue: '355.25',
-    displayUnit: 'Lots',
+    title: t('dashboard.stackUpPoints'),
+    displayValue: stackupPoints.value.toLocaleString('en-US'),
+    displayUnit: t('dashboard.points'),
   },
   {
-    title: 'E-WALLET',
-    displayValue: '$1,000',
+    title: t('dashboard.eWallet'),
+    displayValue: formatCurrency(eWalletBalance.value),
   },
   {
-    title: 'TOTAL BALANCE',
-    displayValue: '$155,000',
+    title: t('dashboard.totalBalance'),
+    displayValue: formatCurrency(totalBalance.value),
   },
-]
+])
 </script>
 
 <template>
@@ -43,7 +93,7 @@ const stats: StatCard[] = [
     <div
       v-for="(stat, index) in stats"
       :key="index"
-      class="flex min-h-[120px] flex-col justify-between rounded-2xl border border-[#002f35] bg-gradient-to-r from-[rgba(19,52,56,0.6)] to-[rgba(35,37,38,0.6)] p-4"
+      class="flex min-h-[120px] flex-col justify-between rounded-2xl border border-cnx-card-border bg-gradient-to-r from-[rgba(19,52,56,0.6)] to-[rgba(35,37,38,0.6)] p-4"
     >
       <!-- Card Title -->
       <h3 class="text-base font-semibold text-white">

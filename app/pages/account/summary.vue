@@ -11,13 +11,14 @@ import type { AccountDefinition } from "~/types/api/account";
 
 definePageMeta({ layout: 'default', middleware: 'auth' })
 
+const { t } = useI18n()
 const router = useRouter();
 
 // Tab configuration
-const tabs = [
-  { id: "live", label: "Live Account" },
-  { id: "demo", label: "Demo Account" },
-];
+const tabs = computed(() => [
+  { id: "live", label: t('account.tab.liveAccount') },
+  { id: "demo", label: t('account.tab.demoAccount') },
+]);
 
 const activeTab = ref("live");
 
@@ -65,7 +66,7 @@ const handleSelect = (accountId: string) => {
   }
 };
 
-// Profile & KYC check
+// Profile & KYC check (questionnaire/documents handled by global middleware)
 const { isKycApproved, personalDetails, initProfile: initProfileData } = useProfile();
 const showKycPopup = ref(false);
 const ownerName = computed(() => {
@@ -74,7 +75,7 @@ const ownerName = computed(() => {
   return first || last ? `${first} ${last}`.trim() : "";
 });
 
-// Fetch accounts + KYC check on mount
+// Fetch accounts + KYC check on mount (blockers handled by global middleware)
 onMounted(async () => {
   await Promise.allSettled([
     fetchAccountsIfNeeded(),
@@ -141,16 +142,16 @@ const handlePasswordChanged = async () => {
 
 <template>
   <div
-    class="w-full min-h-[calc(100vh-64px)] overflow-hidden bg-gradient-to-b from-[#161616] to-[#05191D]"
+    class="w-full min-h-[calc(100dvh-64px)] bg-gradient-to-b from-cnx-page-bg-start to-cnx-page-bg-end"
   >
     <PageHeader
       v-model:active-tab="activeTab"
-      title="Account Summary"
-      subtitle="Unlock your trading potential with Connext"
+      :title="t('account.title')"
+      :subtitle="t('account.subtitle')"
       :breadcrumbs="[
-        { label: 'Home', to: '/' },
-        { label: 'Account', to: '/account/summary' },
-        { label: 'Account Summary' },
+        { label: t('account.breadcrumb.home'), to: '/' },
+        { label: t('account.breadcrumb.account'), to: '/account/summary' },
+        { label: t('account.title') },
       ]"
       :tabs="tabs"
     >
@@ -162,19 +163,19 @@ const handlePasswordChanged = async () => {
           class="hidden md:inline-flex h-10 items-center justify-center rounded-xl bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end px-4 text-sm font-semibold text-white transition-all hover:brightness-110"
         >
           {{
-            activeTab === "live" ? "Create Live Account" : "Create Demo Account"
+            activeTab === "live" ? t('account.button.createLive') : t('account.button.createDemo')
           }}
         </NuxtLink>
       </template>
     </PageHeader>
 
     <!-- Account Cards -->
-    <div class="w-full lg:overflow-x-auto lg:scrollbar-horizontal">
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-3 px-3 md:px-6 pb-24 md:pb-10 pt-4 md:pt-6 lg:min-w-[1000px]">
+    <div class="w-full xl:overflow-x-auto xl:scrollbar-horizontal">
+      <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-1 gap-3 px-3 md:px-6 pb-24 md:pb-10 pt-4 md:pt-6 xl:min-w-[1000px]">
         <!-- Loading State -->
         <template v-if="loading">
           <div class="flex items-center justify-center py-12">
-            <div class="text-white/60">Loading accounts...</div>
+            <div class="text-white/60">{{ t('account.loading') }}</div>
           </div>
         </template>
 
@@ -182,10 +183,11 @@ const handlePasswordChanged = async () => {
         <template v-else-if="activeTab === 'live'">
           <template v-if="liveAccountCards.length > 0">
             <AccountCard
-              v-for="account in liveAccountCards"
+              v-for="(account, index) in liveAccountCards"
               :key="account.accountId"
               v-bind="account"
               :owner-name="account.accountName || ownerName"
+              :drop-up="liveAccountCards.length > 1 && index === liveAccountCards.length - 1"
               @select="handleSelect"
               @deposit="handleDeposit"
               @withdraw="handleWithdraw"
@@ -195,7 +197,7 @@ const handlePasswordChanged = async () => {
             />
           </template>
           <div v-else class="flex items-center justify-center py-12">
-            <div class="text-white/60">No live accounts found</div>
+            <div class="text-white/60">{{ t('account.emptyLive') }}</div>
           </div>
         </template>
 
@@ -203,18 +205,19 @@ const handlePasswordChanged = async () => {
         <template v-else-if="activeTab === 'demo'">
           <template v-if="demoAccountCards.length > 0">
             <AccountCard
-              v-for="account in demoAccountCards"
+              v-for="(account, index) in demoAccountCards"
               :key="account.accountId"
               v-bind="account"
               :owner-name="account.accountName || ownerName"
               :is-demo-account="true"
+              :drop-up="demoAccountCards.length > 1 && index === demoAccountCards.length - 1"
               @select="handleSelect"
               @edit="handleEdit"
               @delete="handleDelete"
             />
           </template>
           <div v-else class="flex items-center justify-center py-12">
-            <div class="text-white/60">No demo accounts found</div>
+            <div class="text-white/60">{{ t('account.emptyDemo') }}</div>
           </div>
         </template>
       </div>
@@ -233,6 +236,7 @@ const handlePasswordChanged = async () => {
       v-if="editAccount"
       :account="editAccount"
       :icon-url="editIconUrl"
+      :is-demo="activeTab === 'demo'"
       @close="editAccount = null"
       @saved="handleEditSaved"
     />
@@ -247,6 +251,7 @@ const handlePasswordChanged = async () => {
     <AccountDeleteModal
       v-if="deleteAccountId"
       :account-id="deleteAccountId"
+      :is-demo="activeTab === 'demo'"
       @close="deleteAccountId = null"
       @confirmed="handleDeleteConfirmed"
     />
@@ -266,7 +271,7 @@ const handlePasswordChanged = async () => {
         :to="activeTab === 'live' ? '/account/open-live' : '/account/open-demo'"
         class="flex h-12 w-full items-center justify-center rounded-xl bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end text-sm font-semibold text-white transition-all hover:brightness-110"
       >
-        {{ activeTab === 'live' ? 'Create Live Account' : 'Create Demo Account' }}
+        {{ activeTab === 'live' ? t('account.button.createLive') : t('account.button.createDemo') }}
       </NuxtLink>
     </div>
 
@@ -281,16 +286,16 @@ const handlePasswordChanged = async () => {
             <ShieldAlert class="size-8 text-cnx-warning" />
           </div>
           <div class="flex flex-col gap-2">
-            <h3 class="text-lg font-bold text-white">Verification Required</h3>
+            <h3 class="text-lg font-bold text-white">{{ t('account.kyc.title') }}</h3>
             <p class="text-sm leading-relaxed text-white/60">
-              Please complete your identity verification (KYC) before accessing your accounts.
+              {{ t('account.kyc.message') }}
             </p>
           </div>
           <NuxtLink
             to="/profile/sumsub-verification"
             class="flex h-12 w-full items-center justify-center rounded-xl bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end text-sm font-semibold text-white transition-all hover:brightness-110"
           >
-            Verify Now
+            {{ t('account.kyc.verifyNow') }}
           </NuxtLink>
         </div>
       </div>

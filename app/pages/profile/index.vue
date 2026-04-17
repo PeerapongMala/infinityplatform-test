@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-vue-next'
 
 definePageMeta({ layout: 'default', middleware: 'auth' })
 
+const { t } = useI18n()
 const { isAuthenticated } = useAuth()
 
 const {
@@ -26,33 +27,25 @@ const requireNewEmailVerification = computed(
   () => profileExtended.value?.configurations?.changeEmailVerification ?? false,
 )
 
-const isInitialized = ref(false)
 const activeTab = ref('personal-details')
 const showChangePassword = ref(false)
 const showChangeEmail = ref(false)
 const showChangeMobile = ref(false)
 const showChangeLanguage = ref(false)
 
-const tabs = [
-  { id: 'personal-details', label: 'Personal Details' },
-  { id: 'notification', label: 'Notification' },
-  { id: 'security', label: 'Security' },
-]
+const tabs = computed(() => [
+  { id: 'personal-details', label: t('profile.tabs.personalDetails') },
+  { id: 'notification', label: t('profile.tabs.notification') },
+])
 
 const activeTabLabel = computed(
-  () => tabs.find(t => t.id === activeTab.value)?.label ?? ''
+  () => tabs.value.find(tab => tab.id === activeTab.value)?.label ?? ''
 )
 
-watch(isAuthenticated, async (authenticated) => {
-  if (authenticated && !isInitialized.value) {
-    isInitialized.value = true
-    await initProfile().catch(() => {})
-  }
-}, { immediate: true })
-
+// Layout (default.vue) already calls initProfile() on auth.
+// Only re-fetch if user data is missing (e.g. direct navigation).
 onMounted(async () => {
-  if (isAuthenticated.value && !isInitialized.value) {
-    isInitialized.value = true
+  if (isAuthenticated.value && !user.value) {
     await initProfile().catch(() => {})
   }
 })
@@ -63,25 +56,25 @@ const onSecurityToggle = async (id: string, value: boolean) => {
 </script>
 
 <template>
-  <div class="w-full overflow-hidden bg-gradient-to-t from-cnx-dark to-[#242424]">
+  <div class="w-full min-h-[calc(100vh-64px)] overflow-hidden bg-gradient-to-b from-[#161616] to-[#05191d]">
     <!-- Breadcrumbs only (no large title per Figma) -->
     <nav class="flex items-center gap-0.5 px-3 pt-4 md:px-6 md:pt-6">
-      <NuxtLink to="/" class="text-xs text-[#707A8F] hover:text-white/70 transition-colors">Home</NuxtLink>
+      <NuxtLink to="/" class="text-xs text-[#707A8F] hover:text-white/70 transition-colors">{{ t('profile.breadcrumb.home') }}</NuxtLink>
       <ChevronRight class="size-4 shrink-0 text-[#707A8F]" :stroke-width="1.5" />
-      <NuxtLink to="/profile" class="text-xs text-[#707A8F] hover:text-white/70 transition-colors">Profile</NuxtLink>
+      <NuxtLink to="/profile" class="text-xs text-[#707A8F] hover:text-white/70 transition-colors">{{ t('profile.breadcrumb.profile') }}</NuxtLink>
       <ChevronRight class="size-4 shrink-0 text-[#707A8F]" :stroke-width="1.5" />
-      <span class="text-xs font-semibold text-[#606E80]">Profile</span>
+      <span class="text-xs font-semibold text-[#606E80]">{{ t('profile.breadcrumb.profile') }}</span>
     </nav>
 
     <!-- Loading State -->
     <div v-if="loading || !user" class="flex items-center justify-center py-12">
-      <div class="text-cnx-gray-light">Loading...</div>
+      <div class="text-cnx-gray-light">{{ t('profile.loading') }}</div>
     </div>
 
     <template v-else>
       <!-- Profile Card -->
       <div class="px-3 mt-4 flex justify-center md:px-4">
-        <div class="w-full md:w-4/5">
+        <div class="w-full xl:w-4/5">
           <ProfileCard
             :first-name="user.firstName ?? ''"
             :last-name="user.lastName ?? ''"
@@ -93,9 +86,9 @@ const onSecurityToggle = async (id: string, value: boolean) => {
 
       <!-- Tab Section -->
       <div class="flex justify-center px-3 mt-4 mb-8 md:px-4">
-        <div class="w-full md:w-4/5 flex flex-col md:flex-row gap-4 md:items-start">
-          <!-- Mobile Horizontal Tab Bar -->
-          <div class="flex gap-1 rounded-xl border border-white/10 p-1 md:hidden">
+        <div class="w-full xl:w-4/5 flex flex-col xl:flex-row gap-6 xl:items-start">
+          <!-- Mobile/Tablet Horizontal Tab Bar -->
+          <div class="flex gap-1 rounded-xl border border-cnx-card-border p-1 xl:hidden">
             <button
               v-for="tab in tabs"
               :key="'m-' + tab.id"
@@ -110,7 +103,7 @@ const onSecurityToggle = async (id: string, value: boolean) => {
           </div>
 
           <!-- Desktop Left Tab Nav (separate frame, self-sizing) -->
-          <div class="hidden md:block w-[192px] shrink-0 rounded-xl overflow-hidden border border-white/10 bg-transparent">
+          <div class="hidden xl:block w-[240px] shrink-0 rounded-2xl overflow-hidden border border-cnx-card-border bg-gradient-to-r from-[rgba(19,52,56,0.6)] to-[rgba(35,37,38,0.6)]">
             <button
               v-for="tab in tabs"
               :key="tab.id"
@@ -125,7 +118,7 @@ const onSecurityToggle = async (id: string, value: boolean) => {
           </div>
 
           <!-- Right Content (separate frame) -->
-          <div class="flex-1 rounded-xl border border-white/10 bg-transparent p-3 md:p-5 min-h-0 md:min-h-[320px]">
+          <div class="flex-1 rounded-2xl border border-cnx-card-border bg-gradient-to-r from-[rgba(19,52,56,0.6)] to-[rgba(35,37,38,0.6)] p-4 xl:p-6 min-h-0 xl:min-h-[320px]">
             <!-- Personal Details -->
             <ProfilePersonalDetails
               v-if="activeTab === 'personal-details'"
@@ -145,12 +138,6 @@ const onSecurityToggle = async (id: string, value: boolean) => {
               @toggle="saveNotificationPreferences"
             />
 
-            <!-- Security -->
-            <ProfileSecurity
-              v-else-if="activeTab === 'security'"
-              :options="securityOptions"
-              @toggle="onSecurityToggle"
-            />
           </div>
         </div>
       </div>

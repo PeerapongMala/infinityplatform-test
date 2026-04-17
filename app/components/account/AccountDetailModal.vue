@@ -11,6 +11,8 @@ interface Props {
 
 defineProps<Props>()
 
+const { t } = useI18n()
+
 const emit = defineEmits<{
   close: []
 }>()
@@ -23,7 +25,7 @@ const formatCurrency = (value: number) => {
   }).format(value)
 }
 
-const formatMarginLevel = (value?: number) => {
+const formatMarginLevel = (value?: number | null) => {
   if (value == null) return 'XX%'
   return `${value}%`
 }
@@ -45,7 +47,7 @@ onUnmounted(() => document.body.style.overflow = '')
       leave-to-class="opacity-0"
     >
       <div
-        class="fixed inset-0 z-[100] flex items-end md:items-center justify-center bg-[rgba(29,29,31,0.4)] backdrop-blur-[2.5px]"
+        class="fixed inset-0 z-[100] flex items-end md:items-center justify-center pb-8 md:pb-0 bg-[rgba(29,29,31,0.4)] backdrop-blur-[2.5px]"
         @click.self="emit('close')"
       >
         <!-- Modal -->
@@ -55,7 +57,7 @@ onUnmounted(() => document.body.style.overflow = '')
           <!-- Header -->
           <div class="flex items-center gap-6">
             <span class="flex-1 text-lg font-semibold leading-6 uppercase text-[#A3E5D9]">
-              ACCOUNT DETAILS
+              {{ t('account.modal.details.title') }}
             </span>
             <button
               class="text-white transition-colors hover:text-white/70"
@@ -80,7 +82,7 @@ onUnmounted(() => document.body.style.overflow = '')
             <div class="flex flex-col gap-1">
               <div class="flex items-center gap-0.5">
                 <span class="w-[100px] text-sm font-normal leading-[18px] text-[#9FA6B4]">
-                  Account ID
+                  {{ t('account.modal.details.accountId') }}
                 </span>
                 <span class="text-sm font-medium leading-[18px] text-[#A3E5D9]">
                   {{ account.login || account.loginSid }}
@@ -88,7 +90,7 @@ onUnmounted(() => document.body.style.overflow = '')
               </div>
               <div class="flex items-center gap-0.5">
                 <span class="w-[100px] text-sm font-normal leading-[18px] text-[#9FA6B4]">
-                  Currency
+                  {{ t('account.form.currency') }}
                 </span>
                 <span class="text-sm font-medium leading-[18px] text-[#A3E5D9]">
                   {{ account.currency || 'USD' }}
@@ -102,7 +104,7 @@ onUnmounted(() => document.body.style.overflow = '')
             <!-- Balance -->
             <div class="flex items-center gap-0.5">
               <span class="flex-1 text-sm font-normal leading-[18px] text-[#9FA6B4]">
-                Balance
+                {{ t('account.card.balance') }}
               </span>
               <span class="text-sm font-normal leading-[18px] text-[#F1F2F4]">
                 {{ formatCurrency(account.balance || 0) }}
@@ -111,7 +113,7 @@ onUnmounted(() => document.body.style.overflow = '')
             <!-- Equity -->
             <div class="flex items-center gap-0.5">
               <span class="flex-1 text-sm font-normal leading-[18px] text-[#9FA6B4]">
-                Equity
+                {{ t('account.modal.details.equity') }}
               </span>
               <span class="text-sm font-normal leading-[18px] text-[#F1F2F4]">
                 {{ formatCurrency(account.equity || 0) }}
@@ -120,7 +122,7 @@ onUnmounted(() => document.body.style.overflow = '')
             <!-- Credit Bonus -->
             <div v-if="!isDemoAccount" class="flex items-center gap-0.5">
               <span class="flex-1 text-sm font-normal leading-[18px] text-[#9FA6B4]">
-                Credit Bonus
+                {{ t('account.card.creditBonus') }}
               </span>
               <span class="text-sm font-normal leading-[18px] text-[#F1F2F4]">
                 {{ formatCurrency(account.credit || 0) }}
@@ -129,7 +131,7 @@ onUnmounted(() => document.body.style.overflow = '')
             <!-- Margin Level -->
             <div class="flex items-center gap-0.5">
               <span class="flex-1 text-sm font-normal leading-[18px] text-[#9FA6B4]">
-                Margin Level
+                {{ t('account.modal.details.marginLevel') }}
               </span>
               <span class="text-sm font-normal leading-[18px] text-[#F1F2F4]">
                 {{ formatMarginLevel(account.marginLevel) }}

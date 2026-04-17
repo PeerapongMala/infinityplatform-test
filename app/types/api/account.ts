@@ -25,6 +25,7 @@ export interface AccountTypeDefinition {
   description: string | null
   leverages?: number[]
   canChangeLeverage?: boolean
+  maxAccounts?: number | null
 }
 
 // ============================================

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { t } = useI18n()
 import iconCheckCircle from '~/assets/images/icon-check-circle.svg'
 import iconHourglass from '~/assets/images/icon-hourglass.svg'
 
@@ -29,7 +30,7 @@ const fullName = computed(() => `${props.firstName} ${props.lastName}`)
 
 <template>
   <div
-    class="w-full rounded-2xl border border-white/10 px-4 py-3 md:px-6 md:py-4 bg-transparent"
+    class="w-full rounded-[24px] border border-cnx-card-border px-4 py-4 md:px-6 md:py-6 bg-gradient-to-r from-[rgba(19,52,56,0.6)] to-[rgba(35,37,38,0.6)]"
   >
     <div class="flex items-center gap-3 md:gap-5">
       <!-- Avatar -->
@@ -56,11 +57,11 @@ const fullName = computed(() => `${props.firstName} ${props.lastName}`)
       <div class="flex flex-col gap-1">
         <!-- Client ID -->
         <p class="text-xs text-cnx-gray-light">
-          Client ID : <span class="text-cnx-teal font-medium">{{ clientId }}</span>
+          {{ t('profile.card.clientId') }} <span class="text-cnx-teal font-medium">{{ clientId }}</span>
         </p>
 
         <!-- Name -->
-        <h1 class="text-base md:text-xl font-semibold text-white leading-tight">
+        <h1 class="text-lg md:text-[32px] font-semibold text-white leading-tight">
           {{ fullName }}
         </h1>
 
@@ -71,7 +72,7 @@ const fullName = computed(() => `${props.firstName} ${props.lastName}`)
 
             <span class="flex items-center gap-1 text-xs text-cnx-gray-light">
               {{ status.label }} :
-              <span class="font-medium text-white/80">{{ status.value }}</span>
+              <span :class="status.approved ? 'font-medium text-[#A3E5D9]' : 'font-medium text-white'">{{ status.value }}</span>
               <img
                 :src="status.approved ? iconCheckCircle : iconHourglass"
                 class="size-3.5"

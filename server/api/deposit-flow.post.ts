@@ -28,6 +28,7 @@ function mergeSetCookies(existingCookies: string, response: { headers: Headers }
   // Add/override with new cookies from set-cookie
   for (const sc of setCookies) {
     const [nameVal] = sc.split(';')
+    if (!nameVal) continue
     const [name, ...rest] = nameVal.split('=')
     if (name) cookieMap.set(name.trim(), rest.join('='))
   }
@@ -44,14 +45,24 @@ export default defineEventHandler(async (event) => {
   const depositUrl = `${apiBaseUrl}/client-api/deposit`
 
   const body = await readBody(event)
-  const { account, paymentSystemId, amount, calculatedAmount, token } = body
+  const { account, paymentSystemId, amount, calculatedAmount } = body
+  const authHeader = getHeader(event, 'authorization')
+
+  // Validate required fields
+  if (!account || !paymentSystemId || !amount) {
+    throw createError({ statusCode: 400, statusMessage: 'Missing required parameters' })
+  }
+  const numAmount = Number(amount)
+  if (isNaN(numAmount) || numAmount <= 0) {
+    throw createError({ statusCode: 400, statusMessage: 'Amount must be a positive number' })
+  }
 
   const headers: Record<string, string> = {
     'content-type': 'application/json',
     'accept': 'application/json',
   }
-  if (token) {
-    headers['authorization'] = `Bearer ${token}`
+  if (authHeader) {
+    headers['authorization'] = authHeader
   }
 
   // Start with browser cookies, then accumulate backend set-cookie responses
@@ -84,7 +95,6 @@ export default defineEventHandler(async (event) => {
     }
 
     const paymentSystemValue = String(paymentSystemId)
-    // console.log('[Deposit Flow] Step 0 OK — instance:', flowInstance, 'paymentSystem:', paymentSystemValue)
 
     // ============================================
     // Step 1: Submit account + paymentSystem (FLAT format)
@@ -98,7 +108,6 @@ export default defineEventHandler(async (event) => {
       },
     }
 
-    // console.log('[Deposit Flow] Step 1 — submitting')
 
     const step1 = await $fetch.raw(depositUrl, {
       method: 'POST',
@@ -114,7 +123,6 @@ export default defineEventHandler(async (event) => {
     const step1Data = step1._data as any
     const step1Errors = step1Data?.form?.errors || []
 
-    // console.log('[Deposit Flow] Step 1 — status:', step1.status, 'errors:', step1Errors)
 
     if (step1Errors.length > 0) {
       const fieldErrors = (step1Data?.form?.fields || [])
@@ -131,8 +139,6 @@ export default defineEventHandler(async (event) => {
     const step2Additional = step1Data?.step2AdditionalData
     const currentStep = step2Fields.find((f: any) => f.name === 'flow_deposit_step')?.value
 
-    // console.log('[Deposit Flow] Step 1 OK → now at step:', currentStep)
-    // console.log('[Deposit Flow] Step 2 fields:', step2Fields.map((f: any) => f.name))
 
     // ============================================
     // Step 2: Submit amount + any extra PSP-specific fields
@@ -155,7 +161,6 @@ export default defineEventHandler(async (event) => {
       }
     }
 
-    // console.log('[Deposit Flow] Step 2 — submitting:', JSON.stringify({ form: step2Body }))
 
     const step2 = await $fetch.raw(depositUrl, {
       method: 'POST',
@@ -176,7 +181,6 @@ export default defineEventHandler(async (event) => {
     const step2ResultStep = (step2Data?.form?.fields || [])
       .find((f: any) => f.name === 'flow_deposit_step')?.value
 
-    // console.log('[Deposit Flow] Step 2 — status:', step2.status, 'resultStep:', step2ResultStep, 'formErrors:', step2Errors, 'fieldErrors:', step2FieldErrors)
 
     if (step2Data?.depositResult?.redirectUrl) {
       return { redirectUrl: step2Data.depositResult.redirectUrl }
@@ -204,7 +208,6 @@ export default defineEventHandler(async (event) => {
       step3Body[field.name] = field.value ?? ''
     }
 
-    // console.log('[Deposit Flow] Step 3 — submitting:', JSON.stringify({ form: step3Body }))
 
     const step3 = await $fetch.raw(depositUrl, {
       method: 'POST',
@@ -215,25 +218,10 @@ export default defineEventHandler(async (event) => {
 
     const step3Data = step3._data as any
 
-    // console.log('[Deposit Flow] Step 3 — status:', step3.status)
-    // console.log('[Deposit Flow] Step 3 response:', JSON.stringify(step3Data, null, 2))
 
     // Log ALL step 3 data for debugging
-    // console.log('[Deposit Flow] ========== STEP 3 FULL DATA ==========')
-    // console.log('[Deposit Flow] Step 3 — ส่งไป backend:', JSON.stringify({ form: step3Body }, null, 2))
-    // console.log('[Deposit Flow] Step 3 — backend ตอบกลับ:', JSON.stringify(step3Data, null, 2))
-    // console.log('[Deposit Flow] Step 3 — depositResult:', JSON.stringify(step3Data?.depositResult, null, 2))
-    // console.log('[Deposit Flow] Step 3 — step2AdditionalData:', JSON.stringify(step3Data?.step2AdditionalData, null, 2))
-    // console.log('[Deposit Flow] Step 3 — step3AdditionalData:', JSON.stringify(step3Data?.step3AdditionalData, null, 2))
-    // console.log('[Deposit Flow] Step 3 — pspStrategy:', step3Data?.pspStrategy)
-    // console.log('[Deposit Flow] Step 3 — transactionId:', step3Data?.transactionId)
-    // console.log('[Deposit Flow] Step 3 — localDepositorRequestId:', step3Data?.localDepositorRequestId)
-    // console.log('[Deposit Flow] Step 3 — form fields:', (step3Data?.form?.fields || []).map((f: any) => ({ name: f.name, value: f.value, errors: f.errors })))
-    // console.log('[Deposit Flow] Step 3 — form errors:', step3Data?.form?.errors)
-    // console.log('[Deposit Flow] =====================================')
 
     if (step3Data?.depositResult?.redirectUrl) {
-      // console.log('[Deposit Flow] ✅ PSP redirect URL:', step3Data.depositResult.redirectUrl)
       return {
         redirectUrl: step3Data.depositResult.redirectUrl,
         depositResult: step3Data.depositResult,
@@ -255,6 +243,6 @@ export default defineEventHandler(async (event) => {
     }
   } catch (error: any) {
     console.error('[Deposit Flow Error]', error)
-    return { error: error.message || 'Deposit flow failed' }
+    return { error: 'Unable to process deposit. Please try again later.' }
   }
 })

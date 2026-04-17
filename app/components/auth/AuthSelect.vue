@@ -2,6 +2,8 @@
 import { ChevronDown, Search } from 'lucide-vue-next'
 import { onClickOutside } from '@vueuse/core'
 
+const { t } = useI18n()
+
 const props = defineProps<{
   label: string
   modelValue: string
@@ -16,7 +18,7 @@ const emit = defineEmits<{
 
 const open = ref(false)
 const search = ref('')
-const containerRef = ref<HTMLElement | null>(null)
+const containerRef = useTemplateRef<HTMLElement>('containerRef')
 const searchInputRef = ref<HTMLInputElement | null>(null)
 
 const selectedLabel = computed(() =>
@@ -63,7 +65,7 @@ onClickOutside(containerRef, () => {
           >
           <button
             type="button"
-            class="w-full bg-[#092a30] rounded-[11px] h-[38px] px-4 text-sm text-left flex items-center justify-between outline-none"
+            class="w-full bg-cnx-input-bg rounded-[11px] h-[38px] px-4 text-sm text-left flex items-center justify-between outline-none"
             :class="modelValue ? 'text-white' : 'text-white/50'"
             @click="toggle"
           >
@@ -87,7 +89,7 @@ onClickOutside(containerRef, () => {
         >
           <div
             v-show="open"
-            class="absolute z-50 left-0 right-0 top-full mt-1 rounded-xl bg-[#092a30] border border-white/10 shadow-lg overflow-hidden"
+            class="absolute z-50 left-0 right-0 top-full mt-1 rounded-xl bg-cnx-input-bg border border-white/10 shadow-lg overflow-hidden"
           >
             <!-- Search input -->
             <div class="p-2 border-b border-white/10">
@@ -97,7 +99,7 @@ onClickOutside(containerRef, () => {
                   ref="searchInputRef"
                   v-model="search"
                   type="text"
-                  placeholder="Search..."
+                  :placeholder="t('common.search')"
                   class="w-full bg-transparent text-sm text-white placeholder-white/40 outline-none"
                 />
               </div>
@@ -106,7 +108,7 @@ onClickOutside(containerRef, () => {
             <!-- Options list -->
             <ul class="max-h-[200px] overflow-y-auto py-1 scrollbar-hide">
               <li v-if="filtered.length === 0" class="px-4 py-2 text-sm text-white/40">
-                No results found
+                {{ t('common.noResultsFound') }}
               </li>
               <li v-for="option in filtered" :key="option.value">
                 <button

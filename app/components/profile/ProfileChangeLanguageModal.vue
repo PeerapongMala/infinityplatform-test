@@ -20,7 +20,7 @@ onUnmounted(() => (document.body.style.overflow = ''))
 
 const { authFetch } = useAuthFetch()
 const { allLanguages, fetchLanguages } = useLanguages()
-const { setLocale } = useI18n()
+const { t, setLocale } = useI18n()
 
 const selected = ref(props.currentLanguage)
 const submitting = ref(false)
@@ -45,29 +45,8 @@ const handleConfirm = async () => {
     await setLocale(selected.value as any)
     success.value = true
   }
-  catch (e: any) {
-    const data = e?.data
-    if (data?.errors) {
-      if (Array.isArray(data.errors)) {
-        error.value = data.errors[0] || data.message || 'Failed to update language'
-      }
-      else if (data.errors?.children) {
-        const children = data.errors.children
-        for (const field in children) {
-          if (children[field]?.errors?.[0]) {
-            error.value = children[field].errors[0]
-            break
-          }
-        }
-        if (!error.value) error.value = data.message || 'Failed to update language'
-      }
-      else {
-        error.value = data.message || 'Failed to update language'
-      }
-    }
-    else {
-      error.value = data?.message || e?.message || 'Failed to update language'
-    }
+  catch {
+    error.value = t('common.genericError')
   }
   finally {
     submitting.value = false
@@ -86,35 +65,34 @@ const handleConfirm = async () => {
       leave-to-class="opacity-0"
     >
       <div
-        class="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(29,29,31,0.4)] backdrop-blur-[2.5px]"
+        class="fixed inset-0 z-[100] flex justify-center overflow-y-auto bg-[rgba(29,29,31,0.4)] backdrop-blur-[2.5px]"
+        :class="success ? 'items-center' : 'items-end md:items-center pb-8 md:pb-0'"
         @click="success && emit('close')"
       >
         <!-- Success Screen -->
         <div
           v-if="success"
-          class="flex w-full max-w-full md:max-w-[480px] flex-col items-center gap-4 rounded-t-2xl md:rounded-2xl bg-gradient-to-br from-[#0d2a2e] to-[#071a1e] px-6 py-8 md:px-10 md:py-10 mx-0 md:mx-4 cursor-pointer select-none"
+          class="flex w-full max-w-full md:max-w-[480px] flex-col items-center gap-6 rounded-[36px] border border-white/20 bg-gradient-to-br from-[#0d2a2e] to-[#071a1e] backdrop-blur-[17px] px-9 pt-9 pb-12 mx-4 cursor-pointer select-none"
         >
-          <div class="flex size-14 items-center justify-center rounded-full border-2 border-cnx-teal">
-            <Check class="size-7 text-cnx-teal" :stroke-width="2.5" />
-          </div>
-          <h2 class="text-xl font-bold text-white tracking-wide uppercase text-center">
-            LANGUAGE CHANGED
+          <img src="~/assets/images/icon-checkmark.png" alt="Success" class="size-[60px]" />
+          <h2 class="text-2xl font-semibold text-white tracking-wide uppercase text-center">
+            {{ t('profile.changeLanguage.successTitle') }}
           </h2>
-          <p class="text-sm text-cnx-gray-light text-center">
-            Your communication language has been changed
+          <p class="text-sm text-white text-center">
+            {{ t('profile.changeLanguage.successMessage') }}
           </p>
         </div>
 
         <!-- Form -->
         <div
           v-else
-          class="flex w-full max-w-full md:max-w-[560px] flex-col gap-6 rounded-t-2xl md:rounded-2xl bg-gradient-to-br from-[#0d2a2e] to-[#071a1e] p-4 md:p-6 mx-0 md:mx-4"
+          class="flex w-full max-w-full md:max-w-[604px] flex-col gap-6 rounded-t-2xl md:rounded-[24px] bg-gradient-to-br from-[#0d2a2e] to-[#071a1e] backdrop-blur-[17px] p-4 md:p-6 mx-0 md:mx-4"
           @click.stop
         >
           <!-- Header -->
           <div class="flex items-center justify-between">
-            <span class="text-base font-semibold uppercase text-white">
-              CHANGE COMMUNICATION LANGUAGE
+            <span class="text-lg font-semibold uppercase text-[#A3E5D9]">
+              {{ t('profile.changeLanguage.heading') }}
             </span>
             <button class="text-white transition-colors hover:text-white/70" @click="emit('close')">
               <X class="size-5" :stroke-width="1.5" />
@@ -123,9 +101,9 @@ const handleConfirm = async () => {
 
           <!-- Language Dropdown -->
           <div class="flex flex-col gap-1">
-            <label class="text-sm text-white">Communication Language</label>
+            <label class="text-sm text-white">{{ t('profile.changeLanguage.languageLabel') }}</label>
             <div class="rounded-[12px] p-px bg-[linear-gradient(to_right,rgba(0,47,53,1)_0%,rgba(163,229,217,0.2)_50%,rgba(0,47,53,1)_100%)]">
-              <div class="relative bg-[#092a30] rounded-[11px]">
+              <div class="relative bg-cnx-input-bg rounded-[11px]">
                 <select
                   v-model="selected"
                   class="h-10 w-full appearance-none rounded-[11px] bg-transparent px-4 pr-10 text-sm text-white outline-none"
@@ -153,20 +131,20 @@ const handleConfirm = async () => {
           </div>
 
           <!-- Footer -->
-          <div class="flex gap-4">
+          <div class="flex flex-col-reverse md:flex-row gap-4 md:gap-6 border-t border-cnx-card-border pt-6">
             <button
-              class="flex h-11 flex-1 items-center justify-center rounded-full border border-white/30 text-sm font-semibold text-white transition-colors hover:bg-white/5"
+              class="flex h-[48px] md:h-10 w-full md:flex-1 items-center justify-center rounded-[12px] border border-[#A3E5D9] text-sm font-semibold text-white transition-colors hover:bg-white/5"
               :disabled="submitting"
               @click="emit('close')"
             >
-              Cancel
+              {{ t('profile.changeLanguage.cancel') }}
             </button>
             <button
-              class="flex h-11 flex-1 items-center justify-center rounded-full bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end text-sm font-semibold text-white transition-all hover:brightness-110 disabled:opacity-40 disabled:hover:brightness-100"
+              class="flex h-[48px] md:h-10 w-full md:flex-1 items-center justify-center rounded-[12px] bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end text-sm font-semibold text-white transition-all hover:brightness-110 disabled:opacity-40 disabled:hover:brightness-100"
               :disabled="!canSubmit || submitting"
               @click="handleConfirm"
             >
-              {{ submitting ? 'Saving...' : 'Confirm' }}
+              {{ submitting ? t('profile.changeLanguage.saving') : t('profile.changeLanguage.confirm') }}
             </button>
           </div>
         </div>

@@ -2,10 +2,6 @@ export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
   const body = await readBody<{ login: number; name: string; connectionId?: string }>(event)
 
-  console.log('[MT5 update-name] Request body:', JSON.stringify(body))
-  console.log('[MT5 update-name] API URL:', config.mt5ApiUrl)
-  console.log('[MT5 update-name] API Key configured:', !!config.mt5ApiKey)
-
   if (!body?.login || !body?.name) {
     throw createError({ statusCode: 400, message: 'login and name are required' })
   }
@@ -16,7 +12,6 @@ export default defineEventHandler(async (event) => {
 
   try {
     const url = `${config.mt5ApiUrl}/api/mt5/account/update-name`
-    console.log('[MT5 update-name] Calling:', url)
 
     const response = await $fetch.raw(url, {
       method: 'POST',
@@ -30,8 +25,6 @@ export default defineEventHandler(async (event) => {
       ignoreResponseError: true,
     })
 
-    console.log('[MT5 update-name] Status:', response.status)
-    console.log('[MT5 update-name] Response:', JSON.stringify(response._data))
     return response._data
   } catch (e: any) {
     console.error('[MT5 update-name] Error:', e?.data || e?.message || e)

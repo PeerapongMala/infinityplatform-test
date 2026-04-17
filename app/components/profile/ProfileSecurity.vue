@@ -1,4 +1,6 @@
 <script setup lang="ts">
+const { t } = useI18n()
+
 interface SecurityOption {
   id: string
   label: string
@@ -34,11 +36,10 @@ const toggleOption = (option: SecurityOption) => {
 <template>
   <div>
     <!-- Header -->
-    <div class="flex items-center gap-2 mb-4">
-      <h3 class="text-lg font-medium text-cnx-white tracking-wide">
-        SECURITY
+    <div class="mb-4">
+      <h3 class="text-lg font-medium text-cnx-white">
+        {{ t('profile.security.heading') }}
       </h3>
-      <div class="w-1 h-4 bg-cnx-primary-light rounded-full" />
     </div>
 
     <!-- Content -->

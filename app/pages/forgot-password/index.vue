@@ -9,12 +9,33 @@ definePageMeta({
 
 const { t } = useI18n();
 
-// ── Step management ──
+// ── Step management (persist across refresh via sessionStorage) ──
 const step = ref<"email" | "reset">("email");
 
 // ── Step 1: Email form ──
 const email = ref("");
 const emailError = ref("");
+
+// Restore state from sessionStorage on mount (so refresh stays on PIN page)
+onMounted(() => {
+  const savedStep = sessionStorage.getItem('forgotPassword:step');
+  const savedEmail = sessionStorage.getItem('forgotPassword:email');
+  if (savedStep === 'reset' && savedEmail) {
+    step.value = 'reset';
+    email.value = savedEmail;
+  }
+});
+
+// Save state to sessionStorage when step changes
+watch(step, (val) => {
+  if (val === 'reset') {
+    sessionStorage.setItem('forgotPassword:step', 'reset');
+    sessionStorage.setItem('forgotPassword:email', email.value);
+  } else {
+    sessionStorage.removeItem('forgotPassword:step');
+    sessionStorage.removeItem('forgotPassword:email');
+  }
+});
 const sendLoading = ref(false);
 const formError = ref<string | null>(null);
 
@@ -39,7 +60,10 @@ async function handleSendPin() {
   sendLoading.value = true;
   formError.value = null;
   try {
-    await authApi.forgotPasswordSend({ email: email.value.trim() });
+    await authApi.forgotPasswordSend({
+      email: email.value.trim(),
+      host: window.location.hostname,
+    });
     step.value = "reset";
   } catch (e: unknown) {
     const errorData = (e as { data?: { message?: string } })?.data;
@@ -188,6 +212,9 @@ async function handleResetPassword() {
       password: newPassword.value,
     });
     resetSuccess.value = true;
+    // Clear saved state — reset complete
+    sessionStorage.removeItem('forgotPassword:step');
+    sessionStorage.removeItem('forgotPassword:email');
   } catch (e: unknown) {
     const err = e as {
       data?: { message?: string; statusMessage?: string };
@@ -397,7 +424,7 @@ async function handleResetPassword() {
                   :ref="setOtpRef(index)"
                   v-model="otpDigits[index]"
                   type="text"
-                  inputmode="numeric"
+                  inputmode="text"
                   maxlength="1"
                   class="size-11 md:size-16 rounded-xl md:rounded-[14px] border bg-transparent text-center text-lg md:text-xl font-semibold text-white outline-none transition-all duration-500 ease-in-out focus:border-cnx-primary-light focus:ring-[3px] focus:ring-cnx-primary-light/50 focus:bg-[#004750]/20 focus:shadow-[2px_0_8px_3px_rgba(84,202,180,0.25)]"
                   :class="otpDigits[index] ? 'border-white' : 'border-white/50'"

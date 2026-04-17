@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Check } from 'lucide-vue-next'
 
+const { t } = useI18n()
+
 interface NotificationItem {
   id: string
   label: string
@@ -19,16 +21,11 @@ const localItems = ref(props.items.map(item => ({ ...item })))
 watch(() => props.items, (newItems) => {
   localItems.value = newItems.map(item => ({ ...item }))
 }, { deep: true, immediate: true })
-
-const toggle = (item: NotificationItem) => {
-  item.enabled = !item.enabled
-  emit('toggle', localItems.value)
-}
 </script>
 
 <template>
   <div class="flex flex-col gap-4">
-    <h3 class="text-base font-semibold text-white">Notification Preferences</h3>
+    <h3 class="text-base font-semibold text-white">{{ t('profile.notificationPreferences.heading') }}</h3>
 
     <div class="flex flex-col">
       <div
@@ -39,15 +36,15 @@ const toggle = (item: NotificationItem) => {
       >
         <span class="text-sm text-white">{{ item.label }}</span>
 
-        <button
-          class="flex size-6 shrink-0 items-center justify-center rounded-full transition-colors"
+        <!-- Read-only: show check status from API, not clickable -->
+        <div
+          class="flex size-6 shrink-0 items-center justify-center rounded-full"
           :class="item.enabled
             ? 'bg-cnx-teal'
             : 'border border-white/30 bg-transparent'"
-          @click="toggle(item)"
         >
           <Check v-if="item.enabled" class="size-3.5 text-white" :stroke-width="3" />
-        </button>
+        </div>
       </div>
     </div>
   </div>

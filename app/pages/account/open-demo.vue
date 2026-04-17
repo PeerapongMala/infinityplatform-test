@@ -3,6 +3,7 @@ import { Check } from "lucide-vue-next";
 import { PageHeader } from "~/components/ui/page-header";
 
 const showSuccess = ref(false);
+const { t } = useI18n()
 import type {
   AccountTypeDefinition,
   CreateAccountRequest,
@@ -172,13 +173,13 @@ const goToReview = async () => {
     });
     if (res.success) {
       computedGroup.value = res.group;
-      step.value = 2;
     }
   } catch {
-    error.value = 'Unable to assign group. Please try again.';
+    // update-group failed — skip and continue to create
   } finally {
     validatingGroup.value = false;
   }
+  step.value = 2;
 };
 
 const goBack = () => {
@@ -237,7 +238,7 @@ const createAccount = async () => {
     showSuccess.value = true;
   } catch (e: any) {
     console.error("[open-demo] POST error:", JSON.stringify(e?.data, null, 2));
-    error.value = e?.data?.message || e?.message || "Failed to create account";
+    error.value = t('common.genericError');
   } finally {
     submitting.value = false;
   }
@@ -246,20 +247,20 @@ const createAccount = async () => {
 
 <template>
   <div
-    class="min-h-[calc(100vh-64px)] overflow-hidden rounded-none bg-gradient-to-b from-[#161616] to-[#05191D] md:rounded-xl"
+    class="flex min-h-[calc(100vh-64px)] flex-col bg-gradient-to-b from-cnx-page-bg-start to-cnx-page-bg-end"
   >
     <PageHeader
-      title="Open Demo Account"
-      subtitle="Create a new demo trading account"
+      :title="t('account.openDemo.title')"
+      :subtitle="t('account.subtitle')"
       :breadcrumbs="[
-        { label: 'Home', to: '/' },
-        { label: 'Account', to: '/account/summary' },
-        { label: 'Open Demo Account' },
+        { label: t('account.breadcrumb.home'), to: '/' },
+        { label: t('account.breadcrumb.account'), to: '/account/summary' },
+        { label: t('account.openDemo.title') },
       ]"
     />
 
     <!-- Content -->
-    <div class="flex flex-col items-center gap-6 px-3 md:px-6 pb-10 pt-4 md:pt-6">
+    <div class="flex flex-1 flex-col items-center gap-6 px-3 md:px-6 pb-10 pt-4 md:pt-6">
       <!-- Progress Steps -->
       <div class="relative flex w-[764px] max-w-full">
         <!-- Connector line (behind dots) -->
@@ -299,7 +300,7 @@ const createAccount = async () => {
               class="text-sm font-semibold transition-colors"
               :class="step >= 1 ? 'text-cnx-primary-light' : 'text-[#666F82]'"
             >
-              Select Account Type
+              {{ t('account.openDemo.step1Title') }}
             </p>
             <p
               class="mt-0.5 hidden text-sm transition-colors md:block"
@@ -307,7 +308,7 @@ const createAccount = async () => {
                 step >= 1 ? 'text-cnx-primary-light/70' : 'text-[#666F82]/70'
               "
             >
-              Please input account detail
+              {{ t('account.openDemo.step1Desc') }}
             </p>
           </div>
         </div>
@@ -339,7 +340,7 @@ const createAccount = async () => {
               class="text-sm font-semibold transition-colors"
               :class="step >= 2 ? 'text-cnx-primary-light' : 'text-[#666F82]'"
             >
-              Review & Confirmation
+              {{ t('account.openDemo.step2Title') }}
             </p>
             <p
               class="mt-0.5 hidden text-sm transition-colors md:block"
@@ -347,7 +348,7 @@ const createAccount = async () => {
                 step >= 2 ? 'text-cnx-primary-light/70' : 'text-[#666F82]/70'
               "
             >
-              Please review and confirm account detail
+              {{ t('account.openDemo.step2Desc') }}
             </p>
           </div>
         </div>
@@ -364,44 +365,44 @@ const createAccount = async () => {
       <!-- Step 1: Form -->
       <div
         v-if="step === 1"
-        class="w-full max-w-[762px] rounded-2xl md:rounded-3xl border border-[#002F35] bg-[rgba(0,71,80,0.2)]"
+        class="w-full max-w-[762px] md:rounded-3xl md:border md:border-cnx-card-border md:bg-[rgba(0,71,80,0.2)]"
       >
-        <div class="flex flex-col gap-4 md:gap-6 p-4 md:p-6">
+        <div class="flex flex-col gap-4 md:gap-6 px-0 py-4 md:p-6">
           <!-- Account Name -->
           <div class="flex flex-col gap-1">
-            <label class="text-sm text-white">Account Name</label>
+            <label class="text-sm text-white">{{ t('account.form.accountName') }}</label>
             <GradientInput
               v-model="form.name"
-              placeholder="Input Account Name"
+              :placeholder="t('account.form.accountNamePlaceholder')"
             />
           </div>
 
-          <!-- Account Type & Leverage -->
-          <div class="flex flex-col md:flex-row gap-4 md:gap-6">
-            <!-- Account Type -->
-            <div class="flex flex-1 flex-col gap-1">
-              <label class="text-sm text-white">Account Type</label>
-              <GradientSelect
-                v-model="form.typeId"
-                placeholder="Select Account Type"
+          <!-- Account Type -->
+          <div class="flex flex-col gap-1">
+            <label class="text-sm text-white">{{ t('account.form.accountType') }}</label>
+            <GradientSelect
+              v-model="form.typeId"
+              :placeholder="t('account.form.accountTypePlaceholder')"
+            >
+              <option
+                v-for="type in accountTypes"
+                :key="type.id ?? undefined"
+                :value="String(type.id)"
+                class="bg-cnx-dark text-white"
               >
-                <option
-                  v-for="type in accountTypes"
-                  :key="type.id ?? undefined"
-                  :value="String(type.id)"
-                  class="bg-cnx-dark text-white"
-                >
-                  {{ type.title }}
-                </option>
-              </GradientSelect>
-            </div>
+                {{ type.title }}
+              </option>
+            </GradientSelect>
+          </div>
 
+          <!-- Leverage & Currency -->
+          <div class="flex flex-row gap-4 md:gap-6">
             <!-- Leverage -->
             <div class="flex flex-1 flex-col gap-1">
-              <label class="text-sm text-white">Leverage</label>
+              <label class="text-sm text-white">{{ t('account.form.leverage') }}</label>
               <GradientSelect
                 v-model="form.leverage"
-                placeholder="Select Leverage"
+                :placeholder="t('account.form.leveragePlaceholder')"
                 :disabled="!form.typeId"
               >
                 <option
@@ -414,16 +415,13 @@ const createAccount = async () => {
                 </option>
               </GradientSelect>
             </div>
-          </div>
 
-          <!-- Currency & Initial Balance -->
-          <div class="flex flex-col md:flex-row gap-4 md:gap-6">
             <!-- Currency -->
             <div class="flex flex-1 flex-col gap-1">
-              <label class="text-sm text-white">Currency</label>
+              <label class="text-sm text-white">{{ t('account.form.currency') }}</label>
               <GradientSelect
                 v-model="form.currency"
-                placeholder="Select Currency"
+                :placeholder="t('account.form.currencyPlaceholder')"
                 :disabled="!form.typeId"
               >
                 <option
@@ -436,59 +434,70 @@ const createAccount = async () => {
                 </option>
               </GradientSelect>
             </div>
+          </div>
 
-            <!-- Initial Balance -->
-            <div class="flex flex-1 flex-col gap-1">
-              <label class="text-sm text-white">Initial Balance</label>
-              <GradientSelect
-                v-model="form.initialBalance"
-                placeholder="Select Initial Balance"
+          <!-- Initial Balance -->
+          <div class="flex flex-col gap-1">
+            <label class="text-sm text-white">{{ t('account.form.initialBalance') }}</label>
+            <GradientSelect
+              v-model="form.initialBalance"
+              :placeholder="t('account.form.initialBalancePlaceholder')"
+            >
+              <option
+                v-for="bal in initialBalanceOptions"
+                :key="bal"
+                :value="String(bal)"
+                class="bg-cnx-dark text-white"
               >
-                <option
-                  v-for="bal in initialBalanceOptions"
-                  :key="bal"
-                  :value="String(bal)"
-                  class="bg-cnx-dark text-white"
-                >
-                  ${{ bal.toLocaleString() }}
-                </option>
-              </GradientSelect>
-            </div>
+                ${{ bal.toLocaleString() }}
+              </option>
+            </GradientSelect>
           </div>
         </div>
 
-        <!-- Continue button -->
-        <div class="flex justify-end border-t border-[#002F35] p-4 md:p-6">
+        <!-- Continue button (desktop: inside card) -->
+        <div class="hidden md:flex justify-end border-t border-cnx-card-border p-6">
           <button
             :disabled="!isStep1Valid || validatingGroup"
-            class="flex h-10 w-full md:w-[220px] items-center justify-center rounded-xl bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end text-sm font-semibold text-white transition-all hover:brightness-110 disabled:opacity-40 disabled:hover:brightness-100"
+            class="flex h-10 w-[220px] items-center justify-center rounded-xl bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end text-sm font-semibold text-white transition-all hover:brightness-110 disabled:opacity-40 disabled:hover:brightness-100"
             @click="goToReview"
           >
-            {{ validatingGroup ? 'Validating...' : 'Continue' }}
+            {{ validatingGroup ? t('account.validating') : t('account.continue') }}
           </button>
         </div>
+      </div>
+
+      <!-- Continue button (mobile: outside card, pushed to bottom) -->
+      <div v-if="step === 1" class="md:hidden mt-auto w-full max-w-[762px]">
+        <button
+          :disabled="!isStep1Valid || validatingGroup"
+          class="flex h-[48px] w-full items-center justify-center rounded-xl bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end text-sm font-semibold text-white transition-all hover:brightness-110 disabled:opacity-40 disabled:hover:brightness-100"
+          @click="goToReview"
+        >
+          {{ validatingGroup ? t('account.validating') : t('account.continue') }}
+        </button>
       </div>
 
       <!-- Step 2: Review & Confirmation -->
       <div
         v-else-if="step === 2"
-        class="w-full max-w-[762px] rounded-2xl md:rounded-3xl border border-[#002F35] bg-[rgba(0,71,80,0.2)]"
+        class="w-full max-w-[762px] md:rounded-3xl md:border md:border-cnx-card-border md:bg-[rgba(0,71,80,0.2)]"
       >
         <!-- Review details -->
-        <div class="flex flex-col gap-4 md:gap-6 p-4 md:p-6">
+        <div class="flex flex-col gap-4 md:gap-6 px-0 py-4 md:p-6">
           <div>
-            <div class="text-sm text-[#9FA6B4]">Account Name</div>
+            <div class="text-sm text-[#9FA6B4]">{{ t('account.form.accountName') }}</div>
             <div class="text-sm font-medium text-white">{{ form.name }}</div>
           </div>
           <div class="flex gap-6">
             <div class="flex-1">
-              <div class="text-sm text-[#9FA6B4]">Account Type</div>
+              <div class="text-sm text-[#9FA6B4]">{{ t('account.form.accountType') }}</div>
               <div class="text-sm font-medium text-white">
                 {{ selectedTypeName }}
               </div>
             </div>
             <div class="flex-1">
-              <div class="text-sm text-[#9FA6B4]">Leverage</div>
+              <div class="text-sm text-[#9FA6B4]">{{ t('account.form.leverage') }}</div>
               <div class="text-sm font-medium text-white">
                 {{ selectedLeverageLabel }}
               </div>
@@ -496,13 +505,13 @@ const createAccount = async () => {
           </div>
           <div class="flex gap-6">
             <div class="flex-1">
-              <div class="text-sm text-[#9FA6B4]">Currency</div>
+              <div class="text-sm text-[#9FA6B4]">{{ t('account.form.currency') }}</div>
               <div class="text-sm font-medium text-white">
                 {{ selectedCurrencyLabel }}
               </div>
             </div>
             <div class="flex-1">
-              <div class="text-sm text-[#9FA6B4]">Initial Balance</div>
+              <div class="text-sm text-[#9FA6B4]">{{ t('account.form.initialBalance') }}</div>
               <div class="text-sm font-medium text-white">
                 {{ selectedInitialBalanceLabel }}
               </div>
@@ -510,25 +519,43 @@ const createAccount = async () => {
           </div>
         </div>
 
-        <!-- Back & Create buttons -->
+        <!-- Back & Create buttons (desktop: inside card) -->
         <div
-          class="flex gap-3 md:gap-0 items-center justify-between border-t border-[#002F35] p-4 md:p-6"
+          class="hidden md:flex md:flex-row md:gap-0 md:items-center md:justify-between border-t border-cnx-card-border p-6"
         >
           <button
-            class="flex h-10 flex-1 md:flex-none md:w-[220px] items-center justify-center rounded-xl border border-cnx-primary-light text-sm font-semibold text-white transition-colors hover:bg-white/5"
+            class="flex h-10 w-[220px] items-center justify-center rounded-xl border border-cnx-primary-light text-sm font-semibold text-white transition-colors hover:bg-white/5"
             :disabled="submitting"
             @click="goBack"
           >
-            Back
+            {{ t('account.back') }}
           </button>
           <button
-            class="flex h-10 flex-1 md:flex-none md:w-[220px] items-center justify-center rounded-xl bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end text-sm font-semibold text-white transition-all hover:brightness-110 disabled:opacity-60"
+            class="flex h-10 w-[220px] items-center justify-center rounded-xl bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end text-sm font-semibold text-white transition-all hover:brightness-110 disabled:opacity-60"
             :disabled="submitting"
             @click="createAccount"
           >
-            {{ submitting ? "Creating..." : "Create" }}
+            {{ submitting ? t('account.creating') : t('account.button.create') }}
           </button>
         </div>
+      </div>
+
+      <!-- Back & Create buttons (mobile: outside card, pushed to bottom) -->
+      <div v-if="step === 2" class="md:hidden mt-auto flex w-full max-w-[762px] flex-col-reverse gap-3">
+        <button
+          class="flex h-[48px] w-full items-center justify-center rounded-xl border border-cnx-primary-light text-sm font-semibold text-white transition-colors hover:bg-white/5"
+          :disabled="submitting"
+          @click="goBack"
+        >
+          {{ t('account.back') }}
+        </button>
+        <button
+          class="flex h-[48px] w-full items-center justify-center rounded-xl bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end text-sm font-semibold text-white transition-all hover:brightness-110 disabled:opacity-60"
+          :disabled="submitting"
+          @click="createAccount"
+        >
+          {{ submitting ? t('account.creating') : t('account.button.create') }}
+        </button>
       </div>
     </div>
   </div>
@@ -547,12 +574,12 @@ const createAccount = async () => {
 
         <!-- Title -->
         <h2 class="text-xl md:text-2xl font-bold text-white tracking-wide text-center uppercase">
-          Demo Account Has Created
+          {{ t('account.openDemo.successTitle') }}
         </h2>
 
         <!-- Subtitle -->
         <p class="text-sm text-cnx-gray-light text-center leading-relaxed">
-          Your new demo account has been created.<br />Please see detail in account summary
+          {{ t('account.openDemo.successMessage') }}
         </p>
 
         <!-- Button -->
@@ -560,7 +587,7 @@ const createAccount = async () => {
           class="w-full h-11 rounded-xl bg-cnx-teal text-sm font-semibold text-white hover:brightness-110 transition-all"
           @click="navigateTo('/account/summary')"
         >
-          Go to Account Summary
+          {{ t('account.openDemo.goToSummary') }}
         </button>
       </div>
     </div>

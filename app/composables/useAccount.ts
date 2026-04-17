@@ -36,19 +36,7 @@ function mapToCardData(account: AccountDefinition): AccountCardData {
 // ============================================
 
 export function useAccount() {
-  // Get auth token for API calls
-  const { accessToken } = useAuth()
-
-  // Helper: fetch with Authorization header
-  const authFetch = <T>(url: string, options: Record<string, unknown> = {}) => {
-    const headers: Record<string, string> = {
-      ...(options.headers as Record<string, string> || {}),
-    }
-    if (accessToken.value) {
-      headers['Authorization'] = `Bearer ${accessToken.value}`
-    }
-    return $fetch<T>(url, { ...options, headers })
-  }
+  const { authFetch } = useAuthFetch()
 
   // State
   const accounts = useState<AccountDefinition[]>('accounts', () => [])
@@ -97,12 +85,11 @@ export function useAccount() {
         method: 'POST',
         body: category ? { category } : {},
       })
-      const demoList = response.filter(a => a.type?.category === 'demo')
       accounts.value = response
       loaded.value = true
     }
     catch (e: any) {
-      error.value = e?.data?.message || e?.message || 'Failed to load accounts'
+      error.value = useNuxtApp().$i18n.t('common.genericError')
       throw e
     }
     finally {

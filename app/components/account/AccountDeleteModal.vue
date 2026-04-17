@@ -7,6 +7,8 @@ interface Props {
 
 const props = defineProps<Props>()
 
+const { t } = useI18n()
+
 const emit = defineEmits<{
   close: []
   confirmed: []
@@ -35,19 +37,8 @@ const handleDelete = async () => {
     })
     emit('confirmed')
   }
-  catch (e: any) {
-    const data = e?.data
-    if (data?.errors) {
-      if (Array.isArray(data.errors)) {
-        error.value = data.errors[0] || data.message || 'Failed to delete account'
-      }
-      else {
-        error.value = data.message || 'Failed to delete account'
-      }
-    }
-    else {
-      error.value = data?.message || e?.message || 'Failed to delete account'
-    }
+  catch {
+    error.value = t('common.genericError')
   }
   finally {
     submitting.value = false
@@ -66,7 +57,7 @@ const handleDelete = async () => {
       leave-to-class="opacity-0"
     >
       <div
-        class="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(29,29,31,0.4)] backdrop-blur-[2.5px]"
+        class="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[rgba(29,29,31,0.4)] backdrop-blur-[2.5px]"
         @click.self="emit('close')"
       >
         <div class="flex w-full max-w-full md:max-w-[604px] mx-4 flex-col items-center gap-6 md:gap-9 rounded-2xl md:rounded-[36px] bg-[rgba(0,71,80,0.2)] p-6 md:p-9 backdrop-blur-[17px]">
@@ -79,13 +70,13 @@ const handleDelete = async () => {
 
             <!-- Title -->
             <h2 class="text-2xl font-semibold text-white">
-              DELETE ACCOUNT?
+              {{ t('account.modal.delete.title') }}
             </h2>
 
             <!-- Description -->
             <p class="text-center text-sm leading-[18px] text-white">
-              This will permanently delete your account and remove your data.<br />
-              This action can't be undone.
+              {{ t('account.modal.delete.message1') }}<br />
+              {{ t('account.modal.delete.message2') }}
             </p>
           </div>
 
@@ -98,20 +89,20 @@ const handleDelete = async () => {
           </div>
 
           <!-- Footer -->
-          <div class="flex w-full gap-6 border-t border-[#002F35] pt-6">
+          <div class="flex flex-col-reverse md:flex-row w-full gap-4 md:gap-6 border-t border-cnx-card-border pt-6">
             <button
-              class="flex h-10 flex-1 items-center justify-center rounded-xl border border-[#A3E5D9] text-sm font-semibold text-white transition-colors hover:bg-white/5"
+              class="flex h-[48px] md:h-10 w-full md:flex-1 items-center justify-center rounded-[12px] border border-[#A3E5D9] text-sm font-semibold text-white transition-colors hover:bg-white/5"
               :disabled="submitting"
               @click="emit('close')"
             >
-              Cancel
+              {{ t('account.cancel') }}
             </button>
             <button
-              class="flex h-10 flex-1 items-center justify-center rounded-xl bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end text-sm font-semibold text-white transition-all hover:brightness-110 disabled:opacity-60"
+              class="flex h-[48px] md:h-10 w-full md:flex-1 items-center justify-center rounded-[12px] bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end text-sm font-semibold text-white transition-all hover:brightness-110 disabled:opacity-60"
               :disabled="submitting"
               @click="handleDelete"
             >
-              {{ submitting ? 'Deleting...' : 'Delete account' }}
+              {{ submitting ? t('account.deleting') : t('account.button.deleteAccount') }}
             </button>
           </div>
         </div>

@@ -133,6 +133,7 @@ export interface WithdrawDetailResponse {
   minAmount?: number | null
   maxAmount?: number | null
   description?: string | null
+  ruleDescription?: string | null
 }
 
 // ============================================

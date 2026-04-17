@@ -13,25 +13,14 @@ import type {
   SecurityOption,
 } from '~/types/api/profile'
 import { API_BASE } from '~/constants/api'
+import { countries } from '~/data/countries'
 
 // ============================================
 // Composable
 // ============================================
 
 export function useProfile() {
-  // Get auth token for API calls
-  const { accessToken } = useAuth()
-
-  // Helper: fetch with Authorization header
-  const authFetch = <T>(url: string, options: Record<string, unknown> = {}) => {
-    const headers: Record<string, string> = {
-      ...(options.headers as Record<string, string> || {}),
-    }
-    if (accessToken.value) {
-      headers['Authorization'] = `Bearer ${accessToken.value}`
-    }
-    return $fetch<T>(url, { ...options, headers })
-  }
+  const { authFetch } = useAuthFetch()
 
   // State (shared across all components via useState)
   const user = useState<UserDefinition | null>('profile:user', () => null)
@@ -106,6 +95,12 @@ export function useProfile() {
     return user.value?.isVerified === true
   })
 
+  const hasQuestionnaireBlocker = computed(() => {
+    const blockers = profileExtended.value?.blockers
+    return blockers?.hasUploadConfigBlockers === true &&
+      (blockers?.uploadConfigBlockers?.length ?? 0) > 0
+  })
+
   const setKycLocalApproved = (value: boolean) => {
     kycLocalApproved.value = value
   }
@@ -113,18 +108,16 @@ export function useProfile() {
   const profileStatuses = computed<ProfileStatus[]>(() => {
     if (!user.value) return []
 
-    const kycStatus = profileExtended.value?.kycProviders?.[0]?.status
-    // Handle blockers - may be array or object
+    const isVerified = user.value.isVerified === true
+    // Handle blockers
     const blockers = profileExtended.value?.blockers
-    const hasPaymentBlocker = Array.isArray(blockers)
-      ? blockers.some(b => b.type === 'payment_details')
-      : false
+    const hasPaymentBlocker = blockers?.hasCompanyDocumentBlockers === true
 
     return [
       {
         label: 'KYC status',
-        value: kycStatus === 'approved' ? 'Approved' : 'Pending',
-        approved: kycStatus === 'approved',
+        value: isVerified ? 'Approved' : 'Pending',
+        approved: isVerified,
       },
       {
         label: 'Payment Details',
@@ -170,13 +163,13 @@ export function useProfile() {
     return {
       firstName: user.value.firstName ?? '',
       lastName: user.value.lastName ?? '',
-      clientId: String(user.value.cid ?? ''),
+      clientId: String(user.value.cid || user.value.id || ''),
       dateOfBirth: formattedDate,
       password: '*************',
       email: user.value.email ?? '',
-      mobileNumber: user.value.phone ?? '',
+      mobileNumber: (user.value.phone ?? '').replace(/^(\+\d{1,3})0+/, '$1'),
       language: user.value.language ?? '',
-      country: user.value.country ?? '',
+      country: countries.find(c => c.value === user.value!.country)?.label ?? user.value!.country ?? '',
     }
   })
 
@@ -231,9 +224,9 @@ export function useProfile() {
     try {
       user.value = await authFetch<UserDefinition>(`${API_BASE}/profile`)
     }
-    catch (e: any) {
-      error.value = e?.data?.message || e?.message || 'Failed to load profile'
-      throw e
+    catch {
+      error.value = useNuxtApp().$i18n.t('common.genericError')
+      throw new Error(error.value)
     }
     finally {
       loading.value = false
@@ -251,9 +244,9 @@ export function useProfile() {
       profileExtended.value = await authFetch<ProfileExtendedDefinition>(`${API_BASE}/profile-extended`)
       user.value = profileExtended.value.user
     }
-    catch (e: any) {
-      error.value = e?.data?.message || e?.message || 'Failed to load profile'
-      throw e
+    catch {
+      error.value = useNuxtApp().$i18n.t('common.genericError')
+      throw new Error(error.value)
     }
     finally {
       loading.value = false
@@ -269,9 +262,9 @@ export function useProfile() {
         `${API_BASE}/profile/notification-preferences/options`
       )
     }
-    catch (e: any) {
-      error.value = e?.data?.message || e?.message || 'Failed to load notification options'
-      throw e
+    catch {
+      error.value = useNuxtApp().$i18n.t('common.genericError')
+      throw new Error(error.value)
     }
   }
 
@@ -288,8 +281,8 @@ export function useProfile() {
       })
       user.value.smsNotificationEnabled = enabled
     }
-    catch (e) {
-      error.value = e instanceof Error ? e.message : 'Failed to update SMS notification'
+    catch {
+      error.value = useNuxtApp().$i18n.t('common.genericError')
     }
   }
 
@@ -307,10 +300,10 @@ export function useProfile() {
       // This toggle only reflects the local state. The actual API call is handled
       // by the dedicated 2FA page (/profile/two-factor-authentication).
     }
-    catch (e) {
+    catch {
       // Rollback on error
       user.value.twoFactorAuthEnabled = previousValue
-      error.value = e instanceof Error ? e.message : 'Failed to update 2FA'
+      error.value = useNuxtApp().$i18n.t('common.genericError')
     }
   }
 
@@ -324,8 +317,8 @@ export function useProfile() {
         body: { preferences: items.map(item => ({ key: item.id, value: item.enabled })) },
       })
     }
-    catch (e: any) {
-      error.value = e?.data?.message || e?.message || 'Failed to save notification preferences'
+    catch {
+      error.value = useNuxtApp().$i18n.t('common.genericError')
     }
   }
 
@@ -370,6 +363,7 @@ export function useProfile() {
     // Computed (UI-ready data)
     isKycApproved,
     setKycLocalApproved,
+    hasQuestionnaireBlocker,
     profileStatuses,
     personalDetails,
     notificationItems,

@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { X, Check } from 'lucide-vue-next'
+import { X, Check, ChevronDown } from 'lucide-vue-next'
+import { countries } from '~/data/countries'
 import { API_BASE } from '~/constants/api'
+
+const { t } = useI18n()
 
 interface Props {
   currentPhone?: string
@@ -27,7 +30,32 @@ type Step = 'form' | 'pin'
 
 const step = ref<Step>('form')
 const newPhone = ref('')
+const reason = ref('')
+const sendPinVia = ref('email')
+const countryCode = ref('+66')
 const pinBoxes = ref(['', '', '', ''])
+
+// Country dial codes from countries data
+const dialCodes = computed(() => {
+  const seen = new Set<string>()
+  return countries
+    .filter(c => c.dialCode && !seen.has(c.dialCode) && seen.add(c.dialCode))
+    .map(c => ({ label: `${c.dialCode}`, value: c.dialCode }))
+})
+
+// Phone: digits only (allows leading 0)
+function handlePhoneInput(event: Event) {
+  const input = event.target as HTMLInputElement
+  input.value = input.value.replace(/[^0-9]/g, '')
+  newPhone.value = input.value
+}
+
+// Reason: English only
+function handleReasonInput(event: Event) {
+  const input = event.target as HTMLInputElement
+  input.value = input.value.replace(/[^a-zA-Z0-9\s.,!?;:'"()\-_@#&]/g, '')
+  reason.value = input.value
+}
 const submitting = ref(false)
 const error = ref<string | null>(null)
 const success = ref(false)
@@ -49,11 +77,25 @@ function startResendTimer() {
 }
 
 const pin = computed(() => pinBoxes.value.join(''))
-const canContinue = computed(() => newPhone.value.trim() !== '')
+// Phone validation: 7-15 digits
+// Strip leading zeros for API (e.g. 0856745562 → 856745562)
+const phoneDigits = computed(() => newPhone.value.replace(/^0+/, ''))
+// Full international format: +66856745562
+const fullPhone = computed(() => `${countryCode.value}${phoneDigits.value}`)
+// Validate: must match +1234567890 pattern (+ followed by 7-15 digits)
+const isValidPhone = computed(() => /^\+\d{7,15}$/.test(fullPhone.value))
+const phoneError = computed(() => {
+  if (!newPhone.value.trim()) return ''
+  if (phoneDigits.value.length < 7) return t('profile.changeMobile.phoneMinDigits')
+  if (phoneDigits.value.length > 15) return t('profile.changeMobile.phoneMaxDigits')
+  return ''
+})
+
+const canContinue = computed(() => newPhone.value.trim() !== '' && isValidPhone.value && reason.value.trim() !== '')
 const canSubmit = computed(() => pin.value.length === 4)
 
-function parseError(e: any, fallback: string): string {
-  const data = e?.data
+function parseError(e: unknown, fallback: string): string {
+  const data = (e as Record<string, any>)?.data
   if (data?.errors) {
     if (Array.isArray(data.errors)) return data.errors[0] || data.message || fallback
     if (data.errors?.children) {
@@ -65,11 +107,11 @@ function parseError(e: any, fallback: string): string {
     }
     return data.message || fallback
   }
-  return data?.message || e?.message || fallback
+  return data?.message || (e as Record<string, any>)?.message || fallback
 }
 
 // Template refs for OTP inputs
-const pinRefs = ref<HTMLInputElement[]>([])
+const pinRefs = ref<any[]>([])
 
 function handlePinInput(index: number, event: Event) {
   const input = event.target as HTMLInputElement
@@ -110,7 +152,7 @@ const handleContinue = async () => {
     startResendTimer()
   }
   catch (e: any) {
-    error.value = parseError(e, 'Failed to send PIN')
+    error.value = parseError(e, t('profile.changeMobile.pinNotValid'))
   }
   finally {
     submitting.value = false
@@ -130,7 +172,7 @@ const handleResend = async () => {
     startResendTimer()
   }
   catch (e: any) {
-    error.value = parseError(e, 'Failed to resend PIN')
+    error.value = parseError(e, t('profile.changeMobile.pinNotValid'))
   }
   finally {
     submitting.value = false
@@ -145,13 +187,13 @@ const handleSubmit = async () => {
   try {
     await authFetch(`${API_BASE}/profile/change-phone`, {
       method: 'POST',
-      body: { phone: newPhone.value, pin: pin.value },
+      body: { phone: fullPhone.value, pin: pin.value },
     })
     emit('saved')
     success.value = true
   }
   catch (e: any) {
-    error.value = parseError(e, 'Failed to change mobile number')
+    error.value = parseError(e, t('profile.changeMobile.pinNotValid'))
   }
   finally {
     submitting.value = false
@@ -175,35 +217,34 @@ const goBack = () => {
       leave-to-class="opacity-0"
     >
       <div
-        class="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(29,29,31,0.4)] backdrop-blur-[2.5px]"
+        class="fixed inset-0 z-[100] flex justify-center overflow-y-auto bg-[rgba(29,29,31,0.4)] backdrop-blur-[2.5px]"
+        :class="success ? 'items-center' : 'items-end md:items-center pb-8 md:pb-0'"
         @click.self="emit('close')"
       >
         <!-- Success Screen -->
         <div
           v-if="success"
-          class="flex w-full max-w-full md:max-w-[480px] flex-col items-center gap-4 rounded-t-2xl md:rounded-2xl bg-gradient-to-br from-[#0d2a2e] to-[#071a1e] px-6 py-8 md:px-10 md:py-10 mx-0 md:mx-4 cursor-pointer select-none"
+          class="flex w-full max-w-full md:max-w-[480px] flex-col items-center gap-6 rounded-[36px] border border-white/20 bg-gradient-to-br from-[#0d2a2e] to-[#071a1e] backdrop-blur-[17px] px-9 pt-9 pb-12 mx-4 cursor-pointer select-none"
           @click="emit('close')"
         >
-          <div class="flex size-14 items-center justify-center rounded-full border-2 border-cnx-teal">
-            <Check class="size-7 text-cnx-teal" :stroke-width="2.5" />
-          </div>
-          <h2 class="text-xl font-bold text-white tracking-wide uppercase text-center">
-            SUBMITTED REQUEST
+          <img src="~/assets/images/icon-checkmark.png" alt="Success" class="size-[60px]" />
+          <h2 class="text-2xl font-semibold text-white tracking-wide uppercase text-center">
+            {{ t('profile.changeMobile.successTitle') }}
           </h2>
-          <p class="text-sm text-cnx-gray-light text-center">
-            Your new mobile number request has been submitted
+          <p class="text-sm text-white text-center">
+            {{ t('profile.changeMobile.successMessage') }}
           </p>
         </div>
 
         <div
           v-else
-          class="flex w-full max-w-full md:max-w-[560px] flex-col gap-6 rounded-t-2xl md:rounded-2xl bg-gradient-to-br from-[#0d2a2e] to-[#071a1e] p-4 md:p-6 mx-0 md:mx-4"
+          class="flex w-full max-w-full md:max-w-[604px] max-h-[90vh] overflow-y-auto flex-col gap-6 rounded-t-2xl md:rounded-[24px] bg-gradient-to-br from-[#0d2a2e] to-[#071a1e] backdrop-blur-[17px] p-4 md:p-6 mx-0 md:mx-4"
           @click.stop
         >
           <!-- Header -->
           <div class="flex items-center justify-between">
-            <span class="text-base font-semibold uppercase text-white">
-              {{ step === 'pin' ? 'PIN CONFIRMATION' : 'REQUEST TO CHANGE MOBILE' }}
+            <span class="text-lg font-semibold uppercase text-[#A3E5D9]">
+              {{ step === 'pin' ? t('profile.changeMobile.pinHeading') : t('profile.changeMobile.heading') }}
             </span>
             <button class="text-white transition-colors hover:text-white/70" @click="emit('close')">
               <X class="size-5" :stroke-width="1.5" />
@@ -212,33 +253,73 @@ const goBack = () => {
 
           <!-- Step: form -->
           <template v-if="step === 'form'">
-            <div class="flex flex-col gap-4">
-              <!-- Current Phone -->
+            <div class="flex flex-col gap-6">
+              <!-- Current Phone (Read-only) -->
               <div class="flex flex-col gap-1">
-                <label class="text-sm text-white">Current Mobile Number</label>
-                <div class="rounded-[12px] p-px bg-[linear-gradient(to_right,rgba(0,47,53,1)_0%,rgba(163,229,217,0.2)_50%,rgba(0,47,53,1)_100%)]">
-                  <div class="bg-[#092a30] rounded-[11px]">
-                    <input
-                      :value="currentPhone"
-                      readonly
-                      class="h-10 w-full rounded-[11px] bg-transparent px-4 text-sm text-white/70 outline-none cursor-default"
-                    />
-                  </div>
+                <label class="text-sm text-white">{{ t('profile.changeMobile.currentPhoneLabel') }}</label>
+                <div class="rounded-[12px] border border-cnx-card-border bg-[rgba(163,229,217,0.1)]">
+                  <input
+                    :value="currentPhone"
+                    readonly
+                    class="h-10 w-full rounded-[12px] bg-transparent px-4 text-sm text-white outline-none cursor-default"
+                  />
                 </div>
               </div>
 
-              <!-- New Phone -->
+              <!-- New Phone (with country code picker) -->
               <div class="flex flex-col gap-1">
-                <label class="text-sm text-white">New Mobile Number</label>
-                <div class="rounded-[12px] p-px bg-[linear-gradient(to_right,rgba(0,47,53,1)_0%,rgba(163,229,217,0.2)_50%,rgba(0,47,53,1)_100%)]">
-                  <div class="bg-[#092a30] rounded-[11px]">
+                <label class="text-sm text-white">{{ t('profile.changeMobile.newPhoneLabel') }}</label>
+                <div class="flex gap-2">
+                  <!-- Country Code Picker -->
+                  <div class="w-[82px] shrink-0 rounded-[12px] border border-cnx-card-border bg-cnx-input-bg">
+                    <div class="relative">
+                      <select
+                        v-model="countryCode"
+                        class="h-10 w-full appearance-none rounded-[12px] bg-transparent pl-4 pr-7 text-sm text-white outline-none"
+                      >
+                        <option v-for="dc in dialCodes" :key="dc.value" :value="dc.value" class="bg-cnx-dark">{{ dc.label }}</option>
+                      </select>
+                      <ChevronDown class="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-white/50" />
+                    </div>
+                  </div>
+                  <!-- Phone Input -->
+                  <div class="flex-1 rounded-[12px] border border-cnx-card-border bg-cnx-input-bg">
                     <input
-                      v-model="newPhone"
+                      :value="newPhone"
                       type="tel"
-                      placeholder="Enter your new mobile number"
-                      class="h-10 w-full rounded-[11px] bg-transparent px-4 text-sm text-white placeholder:text-white/50 outline-none"
+                      inputmode="numeric"
+                      :placeholder="t('profile.changeMobile.newPhonePlaceholder')"
+                      class="h-10 w-full rounded-[12px] bg-transparent px-4 text-sm text-white placeholder:text-white/50 outline-none"
+                      @input="handlePhoneInput"
                     />
                   </div>
+                </div>
+                <span v-if="phoneError" class="text-xs text-cnx-error mt-1">{{ phoneError }}</span>
+              </div>
+
+              <!-- Reason -->
+              <div class="flex flex-col gap-1">
+                <label class="text-sm text-white">{{ t('profile.changeMobile.reasonLabel') }}</label>
+                <div class="rounded-[12px] border border-cnx-card-border bg-cnx-input-bg">
+                  <input
+                    :value="reason"
+                    type="text"
+                    :placeholder="t('profile.changeMobile.reasonPlaceholder')"
+                    class="h-10 w-full rounded-[12px] bg-transparent px-4 text-sm text-white placeholder:text-white/50 outline-none"
+                    @input="handleReasonInput"
+                  />
+                </div>
+              </div>
+
+              <!-- Send PIN via (Email only) -->
+              <div class="flex flex-col gap-1">
+                <label class="text-sm text-white">{{ t('profile.changeMobile.sendPinViaLabel') }}</label>
+                <div class="rounded-[12px] border border-cnx-card-border bg-cnx-input-bg">
+                  <input
+                    value="Email"
+                    readonly
+                    class="h-10 w-full rounded-[12px] bg-transparent px-4 text-sm text-white outline-none cursor-default"
+                  />
                 </div>
               </div>
             </div>
@@ -249,20 +330,20 @@ const goBack = () => {
             </div>
 
             <!-- Footer -->
-            <div class="flex gap-4">
+            <div class="flex flex-col-reverse md:flex-row gap-3 md:gap-6 border-t border-cnx-card-border pt-6">
               <button
-                class="flex h-10 flex-1 items-center justify-center rounded-[12px] border border-cnx-primary-light text-sm font-semibold text-white transition-colors hover:bg-white/5"
+                class="flex h-[48px] md:h-10 w-full md:flex-1 items-center justify-center rounded-[12px] border border-[#A3E5D9] text-sm font-semibold text-white transition-colors hover:bg-white/5"
                 :disabled="submitting"
                 @click="emit('close')"
               >
-                Cancel
+                {{ t('profile.changeMobile.cancel') }}
               </button>
               <button
-                class="flex h-10 flex-1 items-center justify-center rounded-[12px] bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end text-sm font-semibold text-white transition-all hover:brightness-110 disabled:opacity-40 disabled:hover:brightness-100"
+                class="flex h-[48px] md:h-10 w-full md:flex-1 items-center justify-center rounded-[12px] bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end text-sm font-semibold text-white transition-all hover:brightness-110 disabled:opacity-40 disabled:hover:brightness-100"
                 :disabled="!canContinue || submitting"
                 @click="handleContinue"
               >
-                {{ submitting ? 'Sending...' : 'Continue' }}
+                {{ submitting ? t('profile.changeMobile.sending') : t('profile.changeMobile.continue') }}
               </button>
             </div>
           </template>
@@ -271,18 +352,18 @@ const goBack = () => {
           <template v-else-if="step === 'pin'">
             <div class="flex flex-col items-center gap-6">
               <p class="text-sm text-white text-center">
-                We have sent a confirmation PIN to your current email.
-                Please enter it below.
+                {{ t('profile.changeMobile.pinDescription') }}
+                {{ t('profile.changeMobile.pinInstruction') }}
               </p>
 
               <!-- 4-box OTP input -->
               <div class="flex flex-col items-center gap-3">
-                <label class="text-sm font-medium text-white text-center">Enter the PIN</label>
+                <label class="text-sm font-medium text-white text-center">{{ t('profile.changeMobile.enterPinLabel') }}</label>
                 <div class="flex gap-4">
                   <input
                     v-for="(_, i) in pinBoxes"
                     :key="i"
-                    :ref="(el) => { if (el) pinRefs[i] = el as HTMLInputElement }"
+                    :ref="(el: any) => { if (el) pinRefs[i] = el as HTMLInputElement }"
                     :value="pinBoxes[i]"
                     type="text"
                     maxlength="1"
@@ -302,7 +383,7 @@ const goBack = () => {
                 :disabled="resendSeconds > 0 || submitting"
                 @click="handleResend"
               >
-                Resend PIN<span v-if="resendSeconds > 0"> ({{ resendSeconds }}s)</span>
+                {{ t('profile.changeMobile.resendPin') }}<span v-if="resendSeconds > 0"> ({{ resendSeconds }}s)</span>
               </button>
             </div>
 
@@ -312,20 +393,20 @@ const goBack = () => {
             </div>
 
             <!-- Footer -->
-            <div class="flex gap-4 border-t border-[#002f35] pt-6">
+            <div class="flex gap-4 border-t border-cnx-card-border pt-6">
               <button
                 class="flex h-10 flex-1 items-center justify-center rounded-[12px] border border-cnx-primary-light text-sm font-semibold text-white transition-colors hover:bg-white/5"
                 :disabled="submitting"
                 @click="goBack"
               >
-                Back
+                {{ t('profile.changeMobile.back') }}
               </button>
               <button
                 class="flex h-10 flex-1 items-center justify-center rounded-[12px] bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end text-sm font-semibold text-white transition-all hover:brightness-110 disabled:opacity-40 disabled:hover:brightness-100"
                 :disabled="!canSubmit || submitting"
                 @click="handleSubmit"
               >
-                {{ submitting ? 'Submitting...' : 'Continue' }}
+                {{ submitting ? t('profile.changeMobile.submitting') : t('profile.changeMobile.continue') }}
               </button>
             </div>
           </template>

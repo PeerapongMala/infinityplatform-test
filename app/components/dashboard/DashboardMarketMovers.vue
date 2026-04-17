@@ -1,4 +1,6 @@
 <script setup lang="ts">
+const { t } = useI18n()
+
 interface MarketItem {
   symbol: string
   percentage: number
@@ -29,13 +31,13 @@ const formatPercentage = (value: number): string => {
 
 <template>
   <div
-    class="rounded-2xl border border-[#002f35] bg-gradient-to-b from-[rgba(163,229,217,0.3)] to-[rgba(26,94,99,0.3)] p-4"
+    class="rounded-2xl border border-cnx-card-border bg-gradient-to-b from-[rgba(163,229,217,0.3)] to-[rgba(26,94,99,0.3)] p-4"
   >
     <div class="flex gap-4">
       <!-- Left column: Top 5 Market Mover -->
       <div class="flex flex-1 flex-col gap-3">
         <h3 class="text-base font-semibold leading-6 text-cnx-primary-light">
-          TOP 5<br />Market Mover
+          {{ t('dashboard.top5MarketMover') }}
         </h3>
         <ul class="flex flex-col gap-2">
           <li
@@ -55,7 +57,7 @@ const formatPercentage = (value: number): string => {
       <!-- Right column: Top 5 Decliners -->
       <div class="flex flex-1 flex-col gap-3">
         <h3 class="text-base font-semibold leading-6 text-cnx-primary-light">
-          TOP 5<br />Decliners
+          {{ t('dashboard.top5Decliners') }}
         </h3>
         <ul class="flex flex-col gap-2">
           <li

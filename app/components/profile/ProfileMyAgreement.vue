@@ -2,19 +2,21 @@
 import type { CompanyDocumentDefinition } from '~/types/api/company-document'
 import { API_BASE } from '~/constants/api'
 
-// Import all agreement images
-import imgTermsConditions from '~/assets/images/agreements/terms-and-conditions.png'
-import imgPrivacyPolicy from '~/assets/images/agreements/privacy-policy.png'
-import imgLegalCopyright from '~/assets/images/agreements/legal-copyright-policy.png'
-import imgStackUp from '~/assets/images/agreements/stack-up-2025.png'
-import imgConflictOfInterest from '~/assets/images/agreements/conflict-of-interest-policy.png'
-import imgOtherLegal from '~/assets/images/agreements/other-connext-legal-documents.png'
-import imgMarginBonus from '~/assets/images/agreements/margin-bonus-terms.png'
-import imgOwnInitiatives from '~/assets/images/agreements/company-documents-own-initiatives.png'
-import imgAntiMoney from '~/assets/images/agreements/anti-money-laundering.png'
-import imgWithdrawalDeposit from '~/assets/images/agreements/withdrawal-deposit-policy.png'
-import imgAffiliateTerms from '~/assets/images/agreements/terms-conditions-affiliate.png'
+// Import all agreement images (SVG for better quality)
+import imgTermsConditions from '~/assets/images/agreements/terms-and-conditions.svg'
+import imgPrivacyPolicy from '~/assets/images/agreements/privacy-policy.svg'
+import imgLegalCopyright from '~/assets/images/agreements/legal-copyright-policy.svg'
+import imgStackUp from '~/assets/images/agreements/stack-up-2025.svg'
+import imgConflictOfInterest from '~/assets/images/agreements/conflict-of-interest-policy.svg'
+import imgOtherLegal from '~/assets/images/agreements/other-connext-legal-documents.svg'
+import imgMarginBonus from '~/assets/images/agreements/margin-bonus-terms.svg'
+import imgOwnInitiatives from '~/assets/images/agreements/company-documents-own-initiatives.svg'
+import imgAntiMoney from '~/assets/images/agreements/anti-money-laundering.svg'
+import imgWithdrawalDeposit from '~/assets/images/agreements/withdrawal-deposit-policy.svg'
+import imgAffiliateTerms from '~/assets/images/agreements/terms-conditions-affiliate.svg'
+import imgClientAgreement from '~/assets/images/agreements/client-agreement.svg'
 
+const { t } = useI18n()
 const { authFetch } = useAuthFetch()
 
 const documents = ref<CompanyDocumentDefinition[]>([])
@@ -35,8 +37,8 @@ const imageMap: [string, string][] = [
   ['legal notice', imgLegalCopyright],
   ['copyright', imgLegalCopyright],
   ['stack up', imgStackUp],
-  ['client agreement', imgTermsConditions],
-  ['agreement', imgTermsConditions],
+  ['client agreement', imgClientAgreement],
+  ['agreement', imgClientAgreement],
   ['anti-money laundering', imgAntiMoney],
   ['aml', imgAntiMoney],
   ['kyc', imgAntiMoney],
@@ -97,16 +99,16 @@ onMounted(() => {
 
 <template>
   <div>
-    <h2 class="text-xl font-bold text-white tracking-wide mb-6">MY AGREEMENT</h2>
+    <h2 class="text-xl font-bold text-white tracking-wide mb-6">{{ t('profile.myAgreement.heading') }}</h2>
 
     <!-- Loading -->
     <div v-if="loading" class="flex items-center justify-center py-12">
-      <div class="text-cnx-gray-light">Loading...</div>
+      <div class="text-cnx-gray-light">{{ t('profile.myAgreement.loading') }}</div>
     </div>
 
     <!-- Empty state -->
     <div v-else-if="documents.length === 0" class="flex items-center justify-center py-12">
-      <div class="text-cnx-gray-light">No documents available</div>
+      <div class="text-cnx-gray-light">{{ t('profile.myAgreement.noDocuments') }}</div>
     </div>
 
     <!-- Document Grid -->
@@ -114,20 +116,19 @@ onMounted(() => {
       <button
         v-for="doc in documents"
         :key="doc.id!"
-        class="group relative overflow-hidden rounded-xl border border-white/10 aspect-square transition-all hover:border-cnx-teal/30 hover:shadow-lg hover:shadow-cnx-teal/5 cursor-pointer"
+        class="group overflow-hidden rounded-2xl transition-all hover:shadow-lg hover:shadow-cnx-teal/5 cursor-pointer"
         @click="viewDocument(doc)"
       >
-        <!-- Background image -->
         <img
           v-if="getImage(doc.name)"
           :src="getImage(doc.name)!"
           :alt="doc.name ?? ''"
-          class="absolute inset-0 w-full h-full object-cover"
-        >
-        <!-- Fallback: gradient bg with document name + View -->
+          class="w-full h-full object-cover"
+        />
+        <!-- Fallback for documents without matching image -->
         <div
           v-else
-          class="absolute inset-0 bg-gradient-to-b from-[#0d2a2e] to-[#071a1e] flex flex-col items-center justify-center gap-3 p-4"
+          class="flex flex-col items-center justify-center gap-3 aspect-square bg-gradient-to-b from-[#0a2428] to-[#071a1e] p-4"
         >
           <span class="text-sm font-medium text-white text-center leading-tight">
             {{ doc.name }}
@@ -136,7 +137,6 @@ onMounted(() => {
             View
           </span>
         </div>
-
       </button>
     </div>
   </div>

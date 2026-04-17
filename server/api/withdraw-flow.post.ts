@@ -24,6 +24,7 @@ function mergeSetCookies(existingCookies: string, response: { headers: Headers }
 
   for (const sc of setCookies) {
     const [nameVal] = sc.split(';')
+    if (!nameVal) continue
     const [name, ...rest] = nameVal.split('=')
     if (name) cookieMap.set(name.trim(), rest.join('='))
   }
@@ -67,17 +68,22 @@ export default defineEventHandler(async (event) => {
   const payoutUrl = `${config.apiBaseUrl}/client-api/payout`
 
   const body = await readBody(event)
-  const { account, paymentSystemId, amount, paymentDetailsId, token } = body
+  const { account, paymentSystemId, amount, paymentDetailsId } = body
+  const authHeader = getHeader(event, 'authorization')
 
   if (!account || !paymentSystemId || !amount) {
-    return { error: 'Missing required parameters' }
+    throw createError({ statusCode: 400, statusMessage: 'Missing required parameters' })
+  }
+  const numAmount = Number(amount)
+  if (isNaN(numAmount) || numAmount <= 0) {
+    throw createError({ statusCode: 400, statusMessage: 'Amount must be a positive number' })
   }
 
   const headers: Record<string, string> = {
     'content-type': 'application/json',
     'accept': 'application/json',
   }
-  if (token) headers['authorization'] = `Bearer ${token}`
+  if (authHeader) headers['authorization'] = authHeader
 
   const cookieRef = { value: getHeader(event, 'cookie') || '' }
 
@@ -122,6 +128,15 @@ export default defineEventHandler(async (event) => {
           account: account,
           paymentSystem: String(paymentSystemId),
           wallet: walletValue,
+        }
+
+        // Include any other fields from step 1a response (hidden fields, CSRF, etc.)
+        for (const field of step1Fields) {
+          if (step1bBody[field.name] !== undefined) continue
+          if (['flow_withdrawal_instance', 'flow_withdrawal_step'].includes(field.name)) continue
+          if (field.value !== null && field.value !== undefined) {
+            step1bBody[field.name] = field.value
+          }
         }
 
         step1 = await postPayout(payoutUrl, headers, { form: step1bBody }, cookieRef)
@@ -221,6 +236,6 @@ export default defineEventHandler(async (event) => {
   }
   catch (error: any) {
     console.error('[Withdraw Flow Error]', error)
-    return { error: error.message || 'Withdraw flow failed' }
+    return { error: 'Unable to process withdrawal. Please try again later.' }
   }
 })

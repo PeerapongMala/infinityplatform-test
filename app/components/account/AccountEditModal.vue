@@ -13,6 +13,8 @@ interface Props {
 
 const props = defineProps<Props>()
 
+const { t } = useI18n()
+
 const emit = defineEmits<{
   close: []
   saved: []
@@ -73,7 +75,7 @@ const handleSave = async () => {
           : { login: Number(props.account.login), name: form.name },
       })
       if (!res.success) {
-        error.value = 'Failed to update account name'
+        error.value = t('common.genericError')
         return
       }
 
@@ -83,6 +85,25 @@ const handleSave = async () => {
       }
       else {
         localStorage.removeItem(storageKey)
+      }
+
+      // Update group via MT5 API
+      try {
+        const groupBody: Record<string, any> = {
+          login: Number(props.account.login),
+          typeTitle: props.account.type?.title,
+          leverage: Number(form.leverage),
+          currency: props.account.currency,
+          category: props.isDemo ? 'demo' : 'live',
+        }
+        if (props.isDemo) groupBody.connectionId = '2'
+        await $fetch('/api/mt5/account/update-group', {
+          method: 'POST',
+          body: groupBody,
+        })
+        // update-group success
+      } catch {
+        // update-group failed — continue anyway
       }
     }
 
@@ -96,38 +117,14 @@ const handleSave = async () => {
         } as ChangeLeverageRequest,
       })
       if (res.result === false) {
-        error.value = res.message || 'Failed to update leverage'
+        error.value = res.message || t('common.genericError')
         return
       }
     }
     emit('saved')
   }
-  catch (e: any) {
-    const data = e?.data
-    // Parse FXBO Symfony error format
-    if (data?.errors) {
-      if (Array.isArray(data.errors)) {
-        error.value = data.errors[0] || data.message || 'Failed to update account'
-      }
-      else if (data.errors?.children) {
-        const children = data.errors.children
-        for (const field in children) {
-          if (children[field]?.errors?.[0]) {
-            error.value = children[field].errors[0]
-            break
-          }
-        }
-        if (!error.value) {
-          error.value = data.message || 'Failed to update account'
-        }
-      }
-      else {
-        error.value = data.message || 'Failed to update account'
-      }
-    }
-    else {
-      error.value = data?.message || e?.message || 'Failed to update account'
-    }
+  catch {
+    error.value = t('common.genericError')
   }
   finally {
     submitting.value = false
@@ -146,14 +143,14 @@ const handleSave = async () => {
       leave-to-class="opacity-0"
     >
       <div
-        class="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(29,29,31,0.4)] backdrop-blur-[2.5px]"
+        class="fixed inset-0 z-[100] flex items-end md:items-center justify-center overflow-y-auto pb-8 md:pb-0 bg-[rgba(29,29,31,0.4)] backdrop-blur-[2.5px]"
         @click.self="emit('close')"
       >
         <div class="flex w-full max-w-full md:max-w-[604px] mx-3 md:mx-4 flex-col gap-6 rounded-2xl md:rounded-3xl bg-[rgba(0,71,80,0.2)] p-4 md:p-6 backdrop-blur-[17px]">
           <!-- Header -->
           <div class="flex items-center gap-6">
             <span class="flex-1 text-lg font-semibold uppercase text-[#A3E5D9]">
-              EDIT
+              {{ t('account.modal.edit.title') }}
             </span>
             <button
               class="text-white transition-colors hover:text-white/70"
@@ -174,15 +171,15 @@ const handleSave = async () => {
             </div>
             <div class="flex flex-col gap-1">
               <div class="flex items-center gap-0.5">
-                <span class="w-[100px] text-sm font-normal text-[#9FA6B4]">Account ID</span>
+                <span class="w-[100px] text-sm font-normal text-[#9FA6B4]">{{ t('account.modal.details.accountId') }}</span>
                 <span class="text-sm font-medium text-[#A3E5D9]">{{ account.login || account.loginSid }}</span>
               </div>
               <div class="flex items-center gap-0.5">
-                <span class="w-[100px] text-sm font-normal text-[#9FA6B4]">Account type</span>
+                <span class="w-[100px] text-sm font-normal text-[#9FA6B4]">{{ t('account.form.accountType') }}</span>
                 <span class="text-sm font-medium text-[#A3E5D9]">{{ account.type?.title || '-' }}</span>
               </div>
               <div class="flex items-center gap-0.5">
-                <span class="w-[100px] text-sm font-normal text-[#9FA6B4]">Currency</span>
+                <span class="w-[100px] text-sm font-normal text-[#9FA6B4]">{{ t('account.form.currency') }}</span>
                 <span class="text-sm font-medium text-[#A3E5D9]">{{ account.currency || 'USD' }}</span>
               </div>
             </div>
@@ -192,16 +189,16 @@ const handleSave = async () => {
           <div class="flex flex-col gap-4">
             <!-- Account Name -->
             <div class="flex flex-col gap-1">
-              <label class="text-sm text-white">Account Name</label>
+              <label class="text-sm text-white">{{ t('account.form.accountName') }}</label>
               <GradientInput
                 v-model="form.name"
-                placeholder="Input Account Name"
+                :placeholder="t('account.form.accountNamePlaceholder')"
               />
             </div>
 
             <!-- Leverage -->
             <div class="flex flex-col gap-1">
-              <label class="text-sm text-white">Leverage</label>
+              <label class="text-sm text-white">{{ t('account.form.leverage') }}</label>
               <GradientSelect v-model="form.leverage">
                 <option
                   v-for="lev in leverageOptions"
@@ -224,20 +221,20 @@ const handleSave = async () => {
           </div>
 
           <!-- Footer -->
-          <div class="flex gap-4 border-t border-[#002F35] pt-6">
+          <div class="flex flex-col-reverse md:flex-row gap-4 md:gap-6 border-t border-cnx-card-border pt-6">
             <button
-              class="flex h-10 flex-1 items-center justify-center rounded-xl border border-[#A3E5D9] text-sm font-semibold text-white transition-colors hover:bg-white/5"
+              class="flex h-[48px] md:h-10 w-full md:flex-1 items-center justify-center rounded-[12px] border border-[#A3E5D9] text-sm font-semibold text-white transition-colors hover:bg-white/5"
               :disabled="submitting"
               @click="emit('close')"
             >
-              Cancel
+              {{ t('account.cancel') }}
             </button>
             <button
-              class="flex h-10 flex-1 items-center justify-center rounded-xl bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end text-sm font-semibold text-white transition-all hover:brightness-110 disabled:opacity-40 disabled:hover:brightness-100"
+              class="flex h-[48px] md:h-10 w-full md:flex-1 items-center justify-center rounded-[12px] bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end text-sm font-semibold text-white transition-all hover:brightness-110 disabled:opacity-40 disabled:hover:brightness-100"
               :disabled="!hasChanges || submitting"
               @click="handleSave"
             >
-              {{ submitting ? 'Saving...' : 'Save' }}
+              {{ submitting ? t('account.saving') : t('account.save') }}
             </button>
           </div>
         </div>

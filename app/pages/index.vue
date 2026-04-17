@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { t } = useI18n()
 const { isAuthenticated } = useAuth()
 
 if (isAuthenticated.value) {
@@ -10,6 +11,6 @@ if (isAuthenticated.value) {
 
 <template>
   <div class="flex items-center justify-center min-h-[50vh]">
-    <p class="text-cnx-gray-light">Redirecting...</p>
+    <p class="text-cnx-gray-light">{{ t('common.redirecting') }}</p>
   </div>
 </template>

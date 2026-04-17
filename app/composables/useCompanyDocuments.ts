@@ -19,6 +19,9 @@ export function useCompanyDocuments() {
   const loading = ref(false);
   const error = ref<string | null>(null);
 
+  // Shared state: whether there are documents pending acceptance (for sidebar visibility)
+  const hasDocumentsForAccept = useState<boolean>('companyDocs:hasForAccept', () => false);
+
   // Track accepted state per document: { [id]: boolean }
   const acceptedMap = ref<Record<number, boolean>>({});
 
@@ -43,43 +46,27 @@ export function useCompanyDocuments() {
     acceptedMap.value = map;
   }
 
+  // Escape HTML special characters to prevent XSS
+  function escapeHtml(str: string): string {
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  }
+
   // Replace %document% placeholder in acceptText with an actual <a> link
   function resolveAcceptText(doc: CompanyDocumentDefinition): string {
     if (!doc.acceptText) return "";
     if (!doc.acceptText.includes("%document%")) return doc.acceptText;
 
+    const safeName = doc.name ? escapeHtml(doc.name) : ""
+    const safePath = doc.path ? encodeURI(doc.path) : ""
+
     const link =
-      doc.path && doc.name
-        ? `<a href="${doc.path}" target="_blank" class="underline text-cnx-primary-light">${doc.name}</a>`
-        : doc.name || "";
+      safePath && safeName
+        ? `<a href="${safePath}" target="_blank" class="underline text-cnx-primary-light">${safeName}</a>`
+        : safeName;
 
     return doc.acceptText.replace("%document%", link);
   }
 
-  // Build display text for a group of documents, joining their names as links
-  function resolveGroupAcceptText(
-    template: string,
-    docs: CompanyDocumentDefinition[],
-  ): string {
-    const links = docs.map((doc) =>
-      doc.path && doc.name
-        ? `<a href="${doc.path}" target="_blank" class="underline text-cnx-primary-light">${doc.name}</a>`
-        : doc.name || "",
-    );
-
-    let joined: string;
-    if (links.length <= 1) {
-      joined = links.join("");
-    } else {
-      joined =
-        links.slice(0, -1).join(", ") + " and " + links[links.length - 1];
-    }
-
-    if (template.includes("%document%")) {
-      return template.replace("%document%", joined);
-    }
-    return joined;
-  }
 
   // Categorize a document by name pattern
   type DocumentCategory = "legal" | "promotions" | "own_initiatives";
@@ -125,32 +112,18 @@ export function useCompanyDocuments() {
 
       const groups: DocumentGroup[] = [];
 
-      // Legal & Promotions: group all docs together, join names into one line
-      for (const cat of ["legal", "promotions"] as const) {
-        const docs = categoryMap.get(cat);
-        if (!docs) continue;
-        const template = docs[0]?.acceptText || "I accept %document%";
+      // Each document is its own group (1 checkbox per document)
+      for (const doc of response) {
         groups.push({
-          ids: docs.map((d) => d.id).filter((id): id is number => id != null),
-          text: resolveGroupAcceptText(template, docs),
+          ids: doc.id != null ? [doc.id] : [],
+          text: resolveAcceptText(doc),
         });
       }
 
-      // Own initiatives: each doc is its own group, using its acceptText directly
-      const ownDocs = categoryMap.get("own_initiatives");
-      if (ownDocs) {
-        for (const doc of ownDocs) {
-          groups.push({
-            ids: doc.id != null ? [doc.id] : [],
-            text: resolveAcceptText(doc),
-          });
-        }
-      }
-
       groupedDocuments.value = groups;
+      hasDocumentsForAccept.value = response.length > 0;
     } catch (e: any) {
-      error.value =
-        e?.data?.message || e?.message || "Failed to load documents";
+      error.value = useNuxtApp().$i18n.t('common.errorLoadFailed');
       throw e;
     } finally {
       loading.value = false;
@@ -170,8 +143,7 @@ export function useCompanyDocuments() {
       );
       acceptedDocuments.value = response;
     } catch (e: any) {
-      error.value =
-        e?.data?.message || e?.message || "Failed to load accepted documents";
+      error.value = useNuxtApp().$i18n.t('common.errorLoadFailed');
       throw e;
     } finally {
       loading.value = false;
@@ -192,15 +164,21 @@ export function useCompanyDocuments() {
         method: "PUT",
         body: { acceptedIdList: ids },
       });
+
+      // Optimistic update — sidebar "Accept Documents" menu hides immediately
+      hasDocumentsForAccept.value = false;
+      documents.value = [];
+      groupedDocuments.value = [];
+      acceptedMap.value = {};
     } catch (e: any) {
-      error.value =
-        e?.data?.message || e?.message || "Failed to accept documents";
+      error.value = useNuxtApp().$i18n.t('common.genericError');
       throw e;
     } finally {
       loading.value = false;
     }
 
-    fetchAcceptedDocuments();
+    // Re-fetch to sync true state (backend may have added new docs in the meantime)
+    await fetchDocuments();
   }
 
   return {
@@ -212,6 +190,7 @@ export function useCompanyDocuments() {
     allAccepted,
     toggleAccept,
     fetchDocuments,
+    hasDocumentsForAccept,
     acceptedDocuments,
     fetchAcceptedDocuments,
     acceptDocuments,

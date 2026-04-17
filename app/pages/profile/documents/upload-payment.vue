@@ -359,7 +359,7 @@ async function handleSubmit() {
           results.push({ configId, success: true })
         }
         catch (err: any) {
-          const errorMsg = err?.data?.message || err?.message || 'Unknown error'
+          const errorMsg = t('documents.errorPaymentMessage')
           results.push({ configId, success: false, error: errorMsg })
         }
       }
@@ -412,7 +412,7 @@ async function handleSubmit() {
           results.push({ configId, success: true })
         }
         catch (err: any) {
-          const errorMsg = err?.data?.message || err?.message || 'Unknown error'
+          const errorMsg = t('documents.errorPaymentMessage')
           results.push({ configId, success: false, error: errorMsg })
         }
       }
@@ -437,7 +437,7 @@ async function handleSubmit() {
 
 function handleSuccessClose() {
   showSuccess.value = false
-  router.push('/profile/documents')
+  router.push('/profile/documents?tab=payment')
 }
 
 function handleErrorClose() {
@@ -489,7 +489,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="bg-gradient-to-b from-[#161616] to-[#05191D] h-[calc(100vh-64px)] max-h-[calc(100vh-64px)] overflow-hidden">
+  <div class="bg-gradient-to-b from-cnx-page-bg-start to-cnx-page-bg-end h-[calc(100vh-64px)] max-h-[calc(100vh-64px)] overflow-hidden">
     <!-- Page Header -->
     <div class="px-4 md:px-6 pt-4 pb-2">
       <!-- Mobile: back button + title -->
@@ -514,7 +514,7 @@ onMounted(async () => {
 
     <!-- Form Card -->
     <div class="flex justify-center px-0 md:px-6 pb-4">
-      <div class="w-full md:w-[764px] max-h-[calc(100vh-64px-80px)] md:max-h-[calc(100vh-64px-100px)] flex flex-col md:rounded-[24px] border-0 md:border border-[#002F35] bg-transparent md:bg-[rgba(0,71,80,0.2)]">
+      <div class="w-full md:w-[764px] max-h-[calc(100vh-64px-80px)] md:max-h-[calc(100vh-64px-100px)] flex flex-col md:rounded-[24px] border-0 md:border border-cnx-card-border bg-transparent md:bg-[rgba(0,71,80,0.2)]">
 
         <div class="flex flex-col gap-4 px-4 py-4 md:gap-5 md:p-5 flex-1 overflow-y-auto scrollbar-hide">
           <!-- Payment Method Selection -->
@@ -523,8 +523,8 @@ onMounted(async () => {
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-6">
               <!-- Bank Transfer -->
               <button
-                class="flex w-full items-center gap-2 rounded-[16px] border bg-[#092A30] p-3 md:p-4 text-left transition-all"
-                :class="paymentMethod === 'bank' ? 'border-[#A3E5D9]' : 'border-[#002F35] hover:border-white/30'"
+                class="flex w-full items-center gap-2 rounded-[16px] border bg-cnx-input-bg p-3 md:p-4 text-left transition-all"
+                :class="paymentMethod === 'bank' ? 'border-[#A3E5D9]' : 'border-cnx-card-border hover:border-white/30'"
                 @click="selectPaymentMethod('bank')"
               >
                 <div class="flex shrink-0 items-center rounded-full bg-white/10 p-1">
@@ -543,8 +543,8 @@ onMounted(async () => {
 
               <!-- Cryptocurrency -->
               <button
-                class="flex w-full items-center gap-2 rounded-[16px] border bg-[#092A30] p-3 md:p-4 text-left transition-all"
-                :class="paymentMethod === 'crypto' ? 'border-[#A3E5D9]' : 'border-[#002F35] hover:border-white/30'"
+                class="flex w-full items-center gap-2 rounded-[16px] border bg-cnx-input-bg p-3 md:p-4 text-left transition-all"
+                :class="paymentMethod === 'crypto' ? 'border-[#A3E5D9]' : 'border-cnx-card-border hover:border-white/30'"
                 @click="selectPaymentMethod('crypto')"
               >
                 <div class="flex shrink-0 items-center rounded-full bg-white/10 p-1">
@@ -575,8 +575,8 @@ onMounted(async () => {
               <label class="text-[14px] font-normal text-white leading-[18px]">{{ t('documents.bankName') }}</label>
               <div class="relative">
                 <button
-                  class="flex h-[40px] w-full items-center justify-between rounded-[12px] border bg-[#092A30] px-4 text-left text-[14px] transition-all"
-                  :class="showBankDropdown || bankName ? 'border-[#A3E5D9]' : 'border-[#002F35]'"
+                  class="flex h-[40px] w-full items-center justify-between rounded-[12px] border bg-cnx-input-bg px-4 text-left text-[14px] transition-all"
+                  :class="showBankDropdown || bankName ? 'border-[#A3E5D9]' : 'border-cnx-card-border'"
                   @click="showBankDropdown = !showBankDropdown"
                 >
                   <span :class="bankName ? 'text-white' : 'text-white/50'">{{ bankName || t('documents.selectBankName') }}</span>
@@ -588,7 +588,7 @@ onMounted(async () => {
                   enter-from-class="opacity-0 -translate-y-1" enter-to-class="opacity-100 translate-y-0"
                   leave-from-class="opacity-100 translate-y-0" leave-to-class="opacity-0 -translate-y-1"
                 >
-                  <div v-if="showBankDropdown" class="absolute z-20 mt-1 w-full rounded-[12px] border border-[#002F35] bg-[#092A30] py-1 shadow-xl max-h-60 overflow-auto">
+                  <div v-if="showBankDropdown" class="absolute z-20 mt-1 w-full rounded-[12px] border border-cnx-card-border bg-cnx-input-bg py-1 shadow-xl max-h-60 overflow-auto">
                     <button
                       v-for="bank in bankList" :key="bank.code"
                       class="flex w-full px-4 py-2.5 text-left text-[14px] transition-colors hover:bg-white/5"
@@ -611,8 +611,8 @@ onMounted(async () => {
                   type="text"
                   inputmode="numeric"
                   :placeholder="t('documents.accountNumberPlaceholder')"
-                  class="h-[40px] w-full rounded-[12px] border bg-[#092A30] px-4 text-[14px] text-white placeholder:text-white/50 outline-none transition-colors"
-                  :class="accountNumber ? 'border-[#A3E5D9]' : 'border-[#002F35]'"
+                  class="h-[40px] w-full rounded-[12px] border bg-cnx-input-bg px-4 text-[14px] text-white placeholder:text-white/50 outline-none transition-colors"
+                  :class="accountNumber ? 'border-[#A3E5D9]' : 'border-cnx-card-border'"
                   @input="accountNumber = filterNumbersOnly($event)"
                 />
               </div>
@@ -622,8 +622,8 @@ onMounted(async () => {
                   v-model="accountHolderName"
                   type="text"
                   :placeholder="t('documents.accountHolderNamePlaceholder')"
-                  class="h-[40px] w-full rounded-[12px] border bg-[#092A30] px-4 text-[14px] text-white placeholder:text-white/50 outline-none transition-colors"
-                  :class="accountHolderName ? 'border-[#A3E5D9]' : 'border-[#002F35]'"
+                  class="h-[40px] w-full rounded-[12px] border bg-cnx-input-bg px-4 text-[14px] text-white placeholder:text-white/50 outline-none transition-colors"
+                  :class="accountHolderName ? 'border-[#A3E5D9]' : 'border-cnx-card-border'"
                   @input="accountHolderName = filterEnglishOnly($event)"
                 />
               </div>
@@ -633,7 +633,7 @@ onMounted(async () => {
             <div class="flex flex-col gap-1">
               <label class="text-[14px] font-normal text-white leading-[18px]">{{ t('documents.bankAccountDocument') }}</label>
               <div
-                class="flex flex-col items-center justify-center gap-2 md:gap-3 rounded-[10px] border border-[#002F35] bg-[#092A30] p-3 md:p-4 transition-colors"
+                class="flex flex-col items-center justify-center gap-2 md:gap-3 rounded-[10px] border border-cnx-card-border bg-cnx-input-bg p-3 md:p-4 transition-colors"
                 :class="{ 'border-[#A3E5D9]': dragOver }"
                 @dragover.prevent="dragOver = true"
                 @dragleave="dragOver = false"
@@ -656,7 +656,7 @@ onMounted(async () => {
 
             <!-- Uploaded Files -->
             <div v-if="files.length > 0" ref="fileListRef" class="flex flex-col gap-2">
-              <div v-for="f in files" :key="f.id" class="flex items-center gap-3 rounded-[12px] border border-[#002F35] bg-[#092A30] px-3 py-2 md:px-4 md:py-3">
+              <div v-for="f in files" :key="f.id" class="flex items-center gap-3 rounded-[12px] border border-cnx-card-border bg-cnx-input-bg px-3 py-2 md:px-4 md:py-3">
                 <div class="flex size-8 shrink-0 items-center justify-center rounded-md bg-[#1a2a30]">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" class="text-[#998442]">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" fill="currentColor" opacity="0.2" stroke="currentColor" stroke-width="1.5" />
@@ -683,7 +683,7 @@ onMounted(async () => {
                ======================================== -->
           <template v-if="paymentMethod === 'crypto'">
             <!-- Info Box -->
-            <div class="rounded-[12px] border border-[#002F35] bg-[#092A30] p-4">
+            <div class="rounded-[12px] border border-cnx-card-border bg-cnx-input-bg p-4">
               <p class="mb-2 text-sm font-semibold text-white">{{ t('documents.cryptoInfoTitle') }}</p>
               <p class="mb-3 text-xs text-white/60 leading-5">{{ t('documents.cryptoInfoNote') }}</p>
               <ol class="flex flex-col gap-1 text-xs text-white/60 leading-5">
@@ -712,8 +712,8 @@ onMounted(async () => {
               <div class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-6">
                 <!-- BEP20 -->
                 <button
-                  class="flex w-full items-start gap-2 rounded-[16px] border bg-[#092A30] p-3 md:p-4 text-left transition-all"
-                  :class="selectedChain === 'BEP20' ? 'border-[#A3E5D9]' : 'border-[#002F35] hover:border-white/30'"
+                  class="flex w-full items-start gap-2 rounded-[16px] border bg-cnx-input-bg p-3 md:p-4 text-left transition-all"
+                  :class="selectedChain === 'BEP20' ? 'border-[#A3E5D9]' : 'border-cnx-card-border hover:border-white/30'"
                   @click="selectedChain = selectedChain === 'BEP20' ? '' : 'BEP20'"
                 >
                   <div class="flex shrink-0 items-center rounded-full bg-white/10 p-1">
@@ -722,8 +722,8 @@ onMounted(async () => {
                     </div>
                   </div>
                   <div class="flex-1 min-w-0">
-                    <p class="text-sm font-semibold text-white">BEP20</p>
-                    <p class="text-xs text-[#9FA6B4]">TETHER USDT</p>
+                    <p class="text-sm font-semibold text-white">{{ t('withdraw.bep20') }}</p>
+                    <p class="text-xs text-[#9FA6B4]">{{ t('withdraw.bep20Desc') }}</p>
                   </div>
                   <div
                     class="flex size-5 shrink-0 items-center justify-center rounded-[10px] border transition-colors"
@@ -735,8 +735,8 @@ onMounted(async () => {
 
                 <!-- TRC20 -->
                 <button
-                  class="flex w-full items-start gap-2 rounded-[16px] border bg-[#092A30] p-3 md:p-4 text-left transition-all"
-                  :class="selectedChain === 'TRC20' ? 'border-[#A3E5D9]' : 'border-[#002F35] hover:border-white/30'"
+                  class="flex w-full items-start gap-2 rounded-[16px] border bg-cnx-input-bg p-3 md:p-4 text-left transition-all"
+                  :class="selectedChain === 'TRC20' ? 'border-[#A3E5D9]' : 'border-cnx-card-border hover:border-white/30'"
                   @click="selectedChain = selectedChain === 'TRC20' ? '' : 'TRC20'"
                 >
                   <div class="flex shrink-0 items-center rounded-full bg-white/10 p-1">
@@ -745,8 +745,8 @@ onMounted(async () => {
                     </div>
                   </div>
                   <div class="flex-1 min-w-0">
-                    <p class="text-sm font-semibold text-white">TRC20</p>
-                    <p class="text-xs text-[#9FA6B4]">TETHER USDT</p>
+                    <p class="text-sm font-semibold text-white">{{ t('withdraw.trc20') }}</p>
+                    <p class="text-xs text-[#9FA6B4]">{{ t('withdraw.trc20Desc') }}</p>
                   </div>
                   <div
                     class="flex size-5 shrink-0 items-center justify-center rounded-[10px] border transition-colors"
@@ -765,8 +765,8 @@ onMounted(async () => {
                 v-model="cryptoName"
                 type="text"
                 :placeholder="t('documents.cryptoNamePlaceholder')"
-                class="h-[40px] w-full rounded-[12px] border bg-[#092A30] px-4 text-[14px] text-white placeholder:text-white/50 outline-none transition-colors"
-                :class="cryptoName ? 'border-[#A3E5D9]' : 'border-[#002F35]'"
+                class="h-[40px] w-full rounded-[12px] border bg-cnx-input-bg px-4 text-[14px] text-white placeholder:text-white/50 outline-none transition-colors"
+                :class="cryptoName ? 'border-[#A3E5D9]' : 'border-cnx-card-border'"
                 @input="cryptoName = filterEnglishOnly($event)"
               />
             </div>
@@ -778,8 +778,8 @@ onMounted(async () => {
                 v-model="cryptoAddress"
                 type="text"
                 :placeholder="t('documents.cryptoAddressPlaceholder')"
-                class="h-[40px] w-full rounded-[12px] border bg-[#092A30] px-4 text-[14px] text-white placeholder:text-white/50 outline-none transition-colors"
-                :class="cryptoAddress ? 'border-[#A3E5D9]' : 'border-[#002F35]'"
+                class="h-[40px] w-full rounded-[12px] border bg-cnx-input-bg px-4 text-[14px] text-white placeholder:text-white/50 outline-none transition-colors"
+                :class="cryptoAddress ? 'border-[#A3E5D9]' : 'border-cnx-card-border'"
                 @input="cryptoAddress = filterAlphanumericOnly($event)"
               />
             </div>
@@ -788,7 +788,7 @@ onMounted(async () => {
             <div class="flex flex-col gap-1">
               <label class="text-[14px] font-normal text-white leading-[18px]">{{ t('documents.documentsLabel') }}</label>
               <div
-                class="flex flex-col items-center justify-center gap-2 md:gap-3 rounded-[10px] border border-[#002F35] bg-[#092A30] p-3 md:p-4 transition-colors"
+                class="flex flex-col items-center justify-center gap-2 md:gap-3 rounded-[10px] border border-cnx-card-border bg-cnx-input-bg p-3 md:p-4 transition-colors"
                 :class="{ 'border-[#A3E5D9]': dragOver }"
                 @dragover.prevent="dragOver = true"
                 @dragleave="dragOver = false"
@@ -811,7 +811,7 @@ onMounted(async () => {
 
             <!-- Uploaded Files -->
             <div v-if="files.length > 0" ref="fileListRef" class="flex flex-col gap-2">
-              <div v-for="f in files" :key="f.id" class="flex items-center gap-3 rounded-[16px] border border-[#002F35] bg-[#092A30] p-4">
+              <div v-for="f in files" :key="f.id" class="flex items-center gap-3 rounded-[16px] border border-cnx-card-border bg-cnx-input-bg p-4">
                 <div class="flex size-9 shrink-0 items-center justify-center rounded-md bg-[#1a2a30]">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" class="text-[#998442]">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" fill="currentColor" opacity="0.2" stroke="currentColor" stroke-width="1.5" />
@@ -838,7 +838,7 @@ onMounted(async () => {
         <!-- Buttons -->
         <p v-if="initError" class="px-4 pt-2 text-center text-sm text-cnx-error">{{ initError }}</p>
         <p v-if="submitError" class="px-4 pt-2 text-center text-sm text-cnx-error">{{ submitError }}</p>
-        <div v-if="paymentMethod" class="flex shrink-0 flex-col md:flex-row items-center justify-between gap-3 md:gap-0 border-t border-[#002F35] px-4 py-3 md:px-5 md:py-4">
+        <div v-if="paymentMethod" class="flex shrink-0 flex-col md:flex-row items-center justify-between gap-3 md:gap-0 border-t border-cnx-card-border px-4 py-3 md:px-5 md:py-4">
           <!-- Mobile: Submit first, Back second -->
           <!-- Desktop: Back left, Submit right -->
           <button
@@ -874,7 +874,7 @@ onMounted(async () => {
         leave-from-class="opacity-100" leave-to-class="opacity-0"
       >
         <div v-if="showSuccess" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" @click.self="handleSuccessClose">
-          <div class="mx-4 w-full max-w-[480px] rounded-[24px] border border-[#002F35] bg-[#0D2C32] px-6 pt-6 pb-6 text-center">
+          <div class="mx-4 w-full max-w-[480px] rounded-[24px] border border-cnx-card-border bg-[#0D2C32] px-6 pt-6 pb-6 text-center">
             <div class="mx-auto mb-4 flex size-14 items-center justify-center">
               <CircleCheck class="size-10 text-[#A3E5D9]" :stroke-width="1.5" />
             </div>
@@ -894,7 +894,7 @@ onMounted(async () => {
         leave-from-class="opacity-100" leave-to-class="opacity-0"
       >
         <div v-if="showError" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" @click.self="handleErrorClose">
-          <div class="mx-4 w-full max-w-[480px] rounded-[24px] border border-[#002F35] bg-[#0D2C32] px-6 pt-6 pb-6 text-center">
+          <div class="mx-4 w-full max-w-[480px] rounded-[24px] border border-cnx-card-border bg-[#0D2C32] px-6 pt-6 pb-6 text-center">
             <div class="mx-auto mb-4 flex size-14 items-center justify-center">
               <CircleX class="size-10 text-[#FF4E45]" :stroke-width="1.5" />
             </div>

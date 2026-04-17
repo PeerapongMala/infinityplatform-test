@@ -14,35 +14,50 @@ import type { ChartData, ChartOptions } from 'chart.js'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip, Legend)
 
+const { t } = useI18n()
+
 type Period = 'weekly' | 'monthly'
 
-const activePeriod = ref<Period>('weekly')
-
-const weeklyLabels = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-const monthlyLabels = ['Week 1', 'Week 2', 'Week 3', 'Week 4']
-
-const mockData: Record<Period, { tradedVolume: number[]; positionAmount: number[] }> = {
-  weekly: {
-    tradedVolume: [1.2, 1.8, 0.9, 2.1, 1.5, 0.7, 1.0],
-    positionAmount: [0.8, 1.4, 1.6, 0.6, 1.9, 1.1, 0.5],
-  },
-  monthly: {
-    tradedVolume: [1.5, 2.0, 1.3, 1.8],
-    positionAmount: [1.0, 1.7, 0.9, 1.4],
-  },
+interface ChartPoint {
+  label: string
+  traded_volume: number
+  position_count: number
 }
 
+const { accessToken } = useAuth()
+const activePeriod = ref<Period>('weekly')
+const chartPoints = ref<Record<Period, ChartPoint[]>>({ weekly: [], monthly: [] })
+
+const fetchChartData = async (period: Period) => {
+  if (!accessToken.value) return
+  if (chartPoints.value[period].length > 0) return // already loaded
+  try {
+    const res = await $fetch<{ success: boolean; data: { points: ChartPoint[] } }>('/api/challenge/trading-chart', {
+      headers: { Authorization: `Bearer ${accessToken.value}` },
+      params: { period },
+    })
+    if (res.success) {
+      chartPoints.value[period] = res.data.points
+    }
+  }
+  catch {
+    // API unavailable
+  }
+}
+
+onMounted(() => fetchChartData('weekly'))
+
+watch(activePeriod, (period) => fetchChartData(period))
+
 const chartData = computed<ChartData<'line'>>(() => {
-  const period = activePeriod.value
-  const labels = period === 'weekly' ? weeklyLabels : monthlyLabels
-  const data = mockData[period]
+  const points = chartPoints.value[activePeriod.value]
 
   return {
-    labels,
+    labels: points.map(p => p.label),
     datasets: [
       {
-        label: 'Traded Volume',
-        data: data.tradedVolume,
+        label: t('dashboard.tradedVolume'),
+        data: points.map(p => p.traded_volume),
         borderColor: '#35BEAD',
         backgroundColor: 'rgba(53,190,173,0.15)',
         fill: true,
@@ -55,8 +70,8 @@ const chartData = computed<ChartData<'line'>>(() => {
         borderWidth: 2,
       },
       {
-        label: 'Position Amount',
-        data: data.positionAmount,
+        label: t('dashboard.positionAmount'),
+        data: points.map(p => p.position_count),
         borderColor: '#998442',
         backgroundColor: 'rgba(153,132,66,0.15)',
         fill: true,
@@ -101,7 +116,7 @@ const chartOptions = computed<ChartOptions<'line'>>(() => ({
       },
       callbacks: {
         label: (context) => {
-          return ` ${context.dataset.label}: ${context.parsed.y.toFixed(1)} Lots`
+          return ` ${context.dataset.label}: ${(context.parsed.y ?? 0).toFixed(1)} ${t('dashboard.lots')}`
         },
       },
     },
@@ -124,7 +139,6 @@ const chartOptions = computed<ChartOptions<'line'>>(() => ({
     },
     y: {
       min: 0,
-      max: 2.5,
       grid: {
         color: 'rgba(255,255,255,0.05)',
       },
@@ -135,7 +149,7 @@ const chartOptions = computed<ChartOptions<'line'>>(() => ({
           size: 12,
         },
         stepSize: 0.5,
-        callback: (value) => `${Number(value).toFixed(1)} Lots`,
+        callback: (value) => `${Number(value).toFixed(1)} ${t('dashboard.lots')}`,
       },
       border: {
         display: false,
@@ -147,23 +161,23 @@ const chartOptions = computed<ChartOptions<'line'>>(() => ({
 
 <template>
   <div
-    class="bg-gradient-to-r from-[rgba(19,52,56,0.6)] to-[rgba(35,37,38,0.6)] border border-[#002f35] rounded-2xl p-6"
+    class="bg-gradient-to-r from-[rgba(19,52,56,0.6)] to-[rgba(35,37,38,0.6)] border border-cnx-card-border rounded-2xl p-3 sm:p-4 md:p-6"
   >
     <!-- Header -->
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
       <!-- Title + Legend -->
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
         <h3 class="text-white text-base font-semibold tracking-wide">
-          TRADING CONSISTENCY OVERVIEW
+          {{ t('dashboard.tradingConsistency') }}
         </h3>
         <div class="flex items-center gap-4">
           <div class="flex items-center gap-1.5">
             <span class="size-2 rounded-full bg-[#35BEAD]" />
-            <span class="text-white text-xs">Traded Volume</span>
+            <span class="text-white text-xs">{{ t('dashboard.tradedVolume') }}</span>
           </div>
           <div class="flex items-center gap-1.5">
             <span class="size-2 rounded-full bg-[#998442]" />
-            <span class="text-white text-xs">Position Amount</span>
+            <span class="text-white text-xs">{{ t('dashboard.positionAmount') }}</span>
           </div>
         </div>
       </div>
@@ -179,7 +193,7 @@ const chartOptions = computed<ChartOptions<'line'>>(() => ({
           ]"
           @click="activePeriod = 'weekly'"
         >
-          Weekly
+          {{ t('dashboard.weekly') }}
         </button>
         <button
           :class="[
@@ -190,7 +204,7 @@ const chartOptions = computed<ChartOptions<'line'>>(() => ({
           ]"
           @click="activePeriod = 'monthly'"
         >
-          Monthly
+          {{ t('dashboard.monthly') }}
         </button>
       </div>
     </div>

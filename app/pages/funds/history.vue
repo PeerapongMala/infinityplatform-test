@@ -197,7 +197,7 @@ const historyRows = computed<TableRowDefinition[]>(() => {
   // Sort
   const sortEntries = Object.entries(sorting.value)
   if (sortEntries.length > 0) {
-    const [sortKey, sortDir] = sortEntries[0]
+    const [sortKey, sortDir] = sortEntries[0]!
     // Find column title from the sort key
     const sortCol = data?.columns?.find(c => c.key === sortKey)
     const sortTitle = sortCol?.title || ''
@@ -628,7 +628,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="h-[calc(100vh-64px)] overflow-y-auto bg-gradient-to-b from-[#161616] to-[#05191D]">
+  <div class="h-[calc(100vh-64px)] overflow-y-auto bg-gradient-to-b from-cnx-page-bg-start to-cnx-page-bg-end">
     <!-- Page Header -->
     <div class="px-4 md:px-6 pt-5 pb-4 shrink-0">
       <!-- Breadcrumb -->
@@ -652,9 +652,9 @@ onMounted(() => {
       <!-- ================================================ -->
       <!-- Section 1: Pending Transactions / Transfers      -->
       <!-- ================================================ -->
-      <div class="bg-[rgba(0,71,80,0.2)] border border-[#002F35] rounded-[16px] shrink-0">
+      <div class="bg-[rgba(0,71,80,0.2)] border border-cnx-card-border rounded-[16px] shrink-0">
         <!-- Tabs -->
-        <div class="flex gap-4 items-start pt-4 px-4 border-b border-[#002F35]">
+        <div class="flex gap-4 items-start pt-4 px-4 border-b border-cnx-card-border">
           <!-- Pending Transaction Tab -->
           <button
             class="flex flex-col gap-3 items-start"
@@ -708,7 +708,7 @@ onMounted(() => {
 
         <!-- Pending Table -->
         <div class="p-2">
-          <div class="overflow-x-auto rounded-[12px] border border-[#002F35] shadow-[0px_4px_10px_0px_rgba(66,66,66,0.07)]">
+          <div class="overflow-x-auto rounded-[12px] border border-cnx-card-border shadow-[0px_4px_10px_0px_rgba(66,66,66,0.07)]">
             <!-- Loading -->
             <div v-if="pendingLoading" class="flex items-center justify-center py-12 text-sm text-white/50">
               {{ t('transactionHistory.loading') }}
@@ -801,9 +801,9 @@ onMounted(() => {
       <!-- ================================================ -->
       <!-- Section 2: Transaction / Transfer History        -->
       <!-- ================================================ -->
-      <div class="flex flex-1 flex-col bg-[rgba(0,71,80,0.2)] border border-[#002F35] rounded-[16px] overflow-clip min-h-0">
+      <div class="flex flex-1 flex-col bg-[rgba(0,71,80,0.2)] border border-cnx-card-border rounded-[16px] overflow-clip min-h-0">
         <!-- Tabs -->
-        <div class="flex gap-4 items-start pt-4 px-4 border-b border-[#002F35] shrink-0">
+        <div class="flex gap-4 items-start pt-4 px-4 border-b border-cnx-card-border shrink-0">
           <!-- Transaction History Tab -->
           <button
             class="flex flex-col gap-3 items-start"
@@ -853,7 +853,7 @@ onMounted(() => {
         <div class="flex flex-wrap items-start justify-between gap-3 px-2 py-4 shrink-0">
           <div class="flex flex-wrap gap-2.5 items-center w-full md:w-auto">
             <!-- Search ID -->
-            <div class="flex items-center gap-2 bg-[#092A30] border border-[#002F35] rounded-[12px] flex-1 md:flex-none md:w-[240px] h-[40px] px-3">
+            <div class="flex items-center gap-2 bg-cnx-input-bg border border-cnx-card-border rounded-[12px] flex-1 md:flex-none md:w-[240px] h-[40px] px-3">
               <Search class="size-5 text-white/50 shrink-0" />
               <input
                 v-model="searchId"
@@ -865,7 +865,7 @@ onMounted(() => {
 
             <!-- Mobile: Filter button -->
             <button
-              class="flex md:hidden items-center gap-2 bg-[#092A30] border border-[#002F35] rounded-[12px] h-[40px] px-4 text-[14px] font-semibold text-white"
+              class="flex md:hidden items-center gap-2 bg-cnx-input-bg border border-cnx-card-border rounded-[12px] h-[40px] px-4 text-[14px] font-semibold text-white"
               @click="openMobileFilter"
             >
               <FilterX class="size-4" />
@@ -874,7 +874,7 @@ onMounted(() => {
 
             <!-- Mobile: Export CSV button (circle) -->
             <button
-              class="flex md:hidden items-center justify-center bg-[#092A30] border border-[#002F35] rounded-[12px] size-[40px] shrink-0 disabled:opacity-40"
+              class="flex md:hidden items-center justify-center bg-cnx-input-bg border border-cnx-card-border rounded-[12px] size-[40px] shrink-0 disabled:opacity-40"
               :disabled="exporting"
               @click="exportCsv"
             >
@@ -887,12 +887,12 @@ onMounted(() => {
               <div class="relative">
                 <select
                   v-model="filterType"
-                  class="appearance-none bg-[#092A30] border border-[#002F35] rounded-[12px] w-[180px] h-[40px] px-4 pr-8 text-[14px] text-white/50 outline-none cursor-pointer"
+                  class="appearance-none bg-cnx-input-bg border border-cnx-card-border rounded-[12px] w-[180px] h-[40px] px-4 pr-8 text-[14px] text-white/50 outline-none cursor-pointer"
                   :class="{ 'text-white!': filterType }"
                 >
                   <option value="" class="text-white/50">{{ t('transactionHistory.selectType') }}</option>
-                  <option value="deposit" class="text-white bg-[#092A30]">{{ t('transactionHistory.deposit') }}</option>
-                  <option value="withdrawal" class="text-white bg-[#092A30]">{{ t('transactionHistory.withdrawal') }}</option>
+                  <option value="deposit" class="text-white bg-cnx-input-bg">{{ t('transactionHistory.deposit') }}</option>
+                  <option value="withdrawal" class="text-white bg-cnx-input-bg">{{ t('transactionHistory.withdrawal') }}</option>
                 </select>
                 <ChevronRight class="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-white/50 rotate-90 pointer-events-none" />
               </div>
@@ -901,12 +901,12 @@ onMounted(() => {
               <div class="relative">
                 <select
                   v-model="filterStatus"
-                  class="appearance-none bg-[#092A30] border border-[#002F35] rounded-[12px] w-[180px] h-[40px] px-4 pr-8 text-[14px] text-white/50 outline-none cursor-pointer"
+                  class="appearance-none bg-cnx-input-bg border border-cnx-card-border rounded-[12px] w-[180px] h-[40px] px-4 pr-8 text-[14px] text-white/50 outline-none cursor-pointer"
                   :class="{ 'text-white!': filterStatus }"
                 >
                   <option value="" class="text-white/50">{{ t('transactionHistory.selectStatus') }}</option>
-                  <option value="approved" class="text-white bg-[#092A30]">{{ t('transactionHistory.approved') }}</option>
-                  <option value="declined" class="text-white bg-[#092A30]">{{ t('transactionHistory.declined') }}</option>
+                  <option value="approved" class="text-white bg-cnx-input-bg">{{ t('transactionHistory.approved') }}</option>
+                  <option value="declined" class="text-white bg-cnx-input-bg">{{ t('transactionHistory.declined') }}</option>
                 </select>
                 <ChevronRight class="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-white/50 rotate-90 pointer-events-none" />
               </div>
@@ -915,11 +915,11 @@ onMounted(() => {
               <div class="relative">
                 <select
                   v-model="filterAccount"
-                  class="appearance-none bg-[#092A30] border border-[#002F35] rounded-[12px] w-[180px] h-[40px] px-4 pr-8 text-[14px] text-white/50 outline-none cursor-pointer"
+                  class="appearance-none bg-cnx-input-bg border border-cnx-card-border rounded-[12px] w-[180px] h-[40px] px-4 pr-8 text-[14px] text-white/50 outline-none cursor-pointer"
                   :class="{ 'text-white!': filterAccount }"
                 >
                   <option value="" class="text-white/50">{{ t('transactionHistory.selectAccount') }}</option>
-                  <option v-for="acc in accountOptions" :key="acc" :value="acc" class="text-white bg-[#092A30]">
+                  <option v-for="acc in accountOptions" :key="acc" :value="acc" class="text-white bg-cnx-input-bg">
                     {{ acc }}
                   </option>
                 </select>
@@ -950,7 +950,7 @@ onMounted(() => {
 
         <!-- History Table -->
         <div class="flex-1 min-h-0 px-2 pb-4">
-          <div class="h-full overflow-auto rounded-[12px] border border-[#002F35] bg-[#0C2124]">
+          <div class="h-full overflow-auto rounded-[12px] border border-cnx-card-border bg-[#0C2124]">
             <!-- Loading -->
             <div v-if="historyLoading" class="flex items-center justify-center py-16 text-sm text-white/50">
               {{ t('transactionHistory.loading') }}
@@ -1099,7 +1099,7 @@ onMounted(() => {
             enter-from-class="translate-y-full" enter-to-class="translate-y-0"
             leave-from-class="translate-y-0" leave-to-class="translate-y-full"
           >
-            <div v-if="showMobileFilter" class="w-full rounded-t-[24px] border-t border-[#002F35] bg-[#0D2C32] px-4 pb-6 pt-4">
+            <div v-if="showMobileFilter" class="w-full rounded-t-[24px] border-t border-cnx-card-border bg-[#0D2C32] px-4 pb-6 pt-4">
               <!-- Header -->
               <div class="mb-6 flex items-center justify-between">
                 <h3 class="text-lg font-semibold text-white">{{ t('transactionHistory.filter') }}</h3>
@@ -1113,12 +1113,12 @@ onMounted(() => {
                 <div class="relative">
                   <select
                     v-model="tempFilterType"
-                    class="appearance-none bg-[#092A30] border border-[#002F35] rounded-[12px] w-full h-[44px] px-4 pr-8 text-[14px] text-white/50 outline-none cursor-pointer"
+                    class="appearance-none bg-cnx-input-bg border border-cnx-card-border rounded-[12px] w-full h-[44px] px-4 pr-8 text-[14px] text-white/50 outline-none cursor-pointer"
                     :class="{ 'text-white!': tempFilterType }"
                   >
                     <option value="" class="text-white/50">{{ t('transactionHistory.selectType') }}</option>
-                    <option value="deposit" class="text-white bg-[#092A30]">{{ t('transactionHistory.deposit') }}</option>
-                    <option value="withdrawal" class="text-white bg-[#092A30]">{{ t('transactionHistory.withdrawal') }}</option>
+                    <option value="deposit" class="text-white bg-cnx-input-bg">{{ t('transactionHistory.deposit') }}</option>
+                    <option value="withdrawal" class="text-white bg-cnx-input-bg">{{ t('transactionHistory.withdrawal') }}</option>
                   </select>
                   <ChevronRight class="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-white/50 rotate-90 pointer-events-none" />
                 </div>
@@ -1129,12 +1129,12 @@ onMounted(() => {
                 <div class="relative">
                   <select
                     v-model="tempFilterStatus"
-                    class="appearance-none bg-[#092A30] border border-[#002F35] rounded-[12px] w-full h-[44px] px-4 pr-8 text-[14px] text-white/50 outline-none cursor-pointer"
+                    class="appearance-none bg-cnx-input-bg border border-cnx-card-border rounded-[12px] w-full h-[44px] px-4 pr-8 text-[14px] text-white/50 outline-none cursor-pointer"
                     :class="{ 'text-white!': tempFilterStatus }"
                   >
                     <option value="" class="text-white/50">{{ t('transactionHistory.selectStatus') }}</option>
-                    <option value="approved" class="text-white bg-[#092A30]">{{ t('transactionHistory.approved') }}</option>
-                    <option value="declined" class="text-white bg-[#092A30]">{{ t('transactionHistory.declined') }}</option>
+                    <option value="approved" class="text-white bg-cnx-input-bg">{{ t('transactionHistory.approved') }}</option>
+                    <option value="declined" class="text-white bg-cnx-input-bg">{{ t('transactionHistory.declined') }}</option>
                   </select>
                   <ChevronRight class="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-white/50 rotate-90 pointer-events-none" />
                 </div>
@@ -1145,11 +1145,11 @@ onMounted(() => {
                 <div class="relative">
                   <select
                     v-model="tempFilterAccount"
-                    class="appearance-none bg-[#092A30] border border-[#002F35] rounded-[12px] w-full h-[44px] px-4 pr-8 text-[14px] text-white/50 outline-none cursor-pointer"
+                    class="appearance-none bg-cnx-input-bg border border-cnx-card-border rounded-[12px] w-full h-[44px] px-4 pr-8 text-[14px] text-white/50 outline-none cursor-pointer"
                     :class="{ 'text-white!': tempFilterAccount }"
                   >
                     <option value="" class="text-white/50">{{ t('transactionHistory.selectAccount') }}</option>
-                    <option v-for="acc in accountOptions" :key="acc" :value="acc" class="text-white bg-[#092A30]">
+                    <option v-for="acc in accountOptions" :key="acc" :value="acc" class="text-white bg-cnx-input-bg">
                       {{ acc }}
                     </option>
                   </select>

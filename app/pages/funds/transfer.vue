@@ -15,10 +15,21 @@ const transferApi = createTransferApi(authFetch)
 // ============================================
 
 const { accounts, fetchAccounts } = useAccount()
+const route = useRoute()
 
 onMounted(async () => {
   if (accounts.value.length === 0) {
     await fetchAccounts()
+  }
+  // Auto-select from account from Account Summary page
+  const loginSid = route.query.loginSid as string
+  if (loginSid) {
+    const matchedAccount = transferableAccounts.value.find(
+      a => a.loginSid === loginSid || a.login === loginSid
+    )
+    if (matchedAccount) {
+      fromAccountId.value = matchedAccount.loginSid || matchedAccount.login || loginSid
+    }
   }
 })
 
@@ -75,7 +86,7 @@ const toAccount = computed(() => {
 
 function accountLabel(acc: typeof transferableAccounts.value[0] | undefined): string {
   if (!acc) return ''
-  return `${acc.type?.title || 'Standard'} | ${acc.login} | $${(acc.balance || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`
+  return `${acc.type?.title || 'Standard'} | ${acc.login} | ${(acc.balance || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })} ${acc.currency || 'USD'}`
 }
 
 // Filter destination accounts (exclude selected source)
@@ -154,12 +165,22 @@ function validateStep1(): boolean {
 
 function validateStep2(): boolean {
   errors.value.amount = ''
-  if (!transferAmount.value || Number(transferAmount.value) <= 0) {
+  const amount = Number(transferAmount.value)
+  if (!transferAmount.value || amount <= 0) {
     errors.value.amount = t('transfer.amountRequired')
     return false
   }
-  if (isNaN(Number(transferAmount.value))) {
+  if (isNaN(amount)) {
     errors.value.amount = t('transfer.amountInvalid')
+    return false
+  }
+  // Check insufficient balance
+  const balance = fromAccount.value?.balance || 0
+  if (amount > balance) {
+    errors.value.amount = t('transfer.insufficientBalance', {
+      amount: balance.toFixed(2),
+      currency: fromAccount.value?.currency || 'USD',
+    })
     return false
   }
   return true
@@ -185,13 +206,26 @@ async function fetchTransferPreview() {
       fromLoginSid: fromAccountId.value,
       toLoginSid: toAccountId.value,
       amount: transferAmount.value,
-      currency: fromAccount.value?.currency || undefined,
     })
     transferPreview.value = result
   }
-  catch {
+  catch (err: unknown) {
     transferPreview.value = null
-    submitError.value = t('common.errorLoadFailed')
+    const data = (err as Record<string, any>)?.data
+    if (data?.errors?.children) {
+      const children = data.errors.children
+      for (const field in children) {
+        if (children[field]?.errors?.[0]) {
+          submitError.value = children[field].errors[0]
+          return
+        }
+      }
+    }
+    if (Array.isArray(data?.errors) && data.errors[0]) {
+      submitError.value = data.errors[0]
+      return
+    }
+    submitError.value = data?.message || t('transfer.previewError')
   }
   finally {
     loadingPreview.value = false
@@ -218,10 +252,26 @@ async function handleConfirm() {
       amount: Number(transferAmount.value),
     })
     showSuccess.value = true
+    // Refresh account balances after successful transfer
+    await fetchAccounts()
   }
   catch (err: unknown) {
-    const message = err instanceof Error ? err.message : t('transfer.submitError')
-    submitError.value = message
+    const data = (err as Record<string, any>)?.data
+    // Parse Symfony field errors from FXBO backend
+    if (data?.errors?.children) {
+      const children = data.errors.children
+      for (const field in children) {
+        if (children[field]?.errors?.[0]) {
+          submitError.value = children[field].errors[0]
+          return
+        }
+      }
+    }
+    if (Array.isArray(data?.errors) && data.errors[0]) {
+      submitError.value = data.errors[0]
+      return
+    }
+    submitError.value = data?.message || t('transfer.submitErrorDetail')
   }
   finally {
     submitting.value = false
@@ -267,7 +317,7 @@ function handleDone() {
 </script>
 
 <template>
-  <div class="min-h-[calc(100vh-64px)] bg-gradient-to-b from-[#161616] to-[#05191D] pb-8">
+  <div class="min-h-[calc(100vh-64px)] bg-gradient-to-b from-cnx-page-bg-start to-cnx-page-bg-end pb-8">
     <!-- Page Header -->
     <div class="px-4 md:px-6 pt-5 pb-2">
       <!-- Breadcrumb -->
@@ -337,7 +387,7 @@ function handleDone() {
       </div>
 
       <!-- Content Card -->
-      <div class="w-full md:w-[764px] mx-4 md:mx-0 rounded-[24px] border border-[#002F35] bg-[rgba(0,71,80,0.2)]">
+      <div class="w-full md:w-[764px] mx-4 md:mx-0 rounded-[24px] border border-cnx-card-border bg-[rgba(0,71,80,0.2)]">
         <!-- ========================================
              Step 1: Initial Information
              ======================================== -->
@@ -351,10 +401,10 @@ function handleDone() {
                 </label>
                 <div class="relative">
                   <button
-                    class="flex h-10 w-full items-center justify-between rounded-[12px] border bg-[#092a30] px-4 text-left text-sm transition-all"
+                    class="flex h-10 w-full items-center justify-between rounded-[12px] border bg-cnx-input-bg px-4 text-left text-sm transition-all"
                     :class="showFromDropdown || fromAccountId
                       ? 'border-[#A3E5D9]'
-                      : 'border-[#002F35]'"
+                      : 'border-cnx-card-border'"
                     @click="showFromDropdown = !showFromDropdown"
                   >
                     <span :class="fromAccountId ? 'text-white' : 'text-white/50'">
@@ -377,7 +427,7 @@ function handleDone() {
                   >
                     <div
                       v-if="showFromDropdown"
-                      class="absolute z-20 mt-1 w-full rounded-[12px] border border-[#002F35] bg-[#092A30] py-1 shadow-xl"
+                      class="absolute z-20 mt-1 w-full rounded-[12px] border border-cnx-card-border bg-cnx-input-bg py-1 shadow-xl"
                     >
                       <button
                         v-for="acc in transferableAccounts"
@@ -404,10 +454,10 @@ function handleDone() {
                 </label>
                 <div class="relative">
                   <button
-                    class="flex h-10 w-full items-center justify-between rounded-[12px] border bg-[#092a30] px-4 text-left text-sm transition-all"
+                    class="flex h-10 w-full items-center justify-between rounded-[12px] border bg-cnx-input-bg px-4 text-left text-sm transition-all"
                     :class="showToDropdown || toAccountId
                       ? 'border-[#A3E5D9]'
-                      : 'border-[#002F35]'"
+                      : 'border-cnx-card-border'"
                     @click="showToDropdown = !showToDropdown"
                   >
                     <span :class="toAccountId ? 'text-white' : 'text-white/50'">
@@ -430,7 +480,7 @@ function handleDone() {
                   >
                     <div
                       v-if="showToDropdown"
-                      class="absolute z-20 mt-1 w-full rounded-[12px] border border-[#002F35] bg-[#092A30] py-1 shadow-xl"
+                      class="absolute z-20 mt-1 w-full rounded-[12px] border border-cnx-card-border bg-cnx-input-bg py-1 shadow-xl"
                     >
                       <button
                         v-for="acc in toAccountOptions"
@@ -452,7 +502,7 @@ function handleDone() {
             </div>
 
             <!-- Button section -->
-            <div class="flex justify-end border-t border-[#002F35] p-4 md:p-6">
+            <div class="flex justify-end border-t border-cnx-card-border p-4 md:p-6">
               <button
                 class="relative flex h-10 w-full md:w-[210px] items-center justify-center overflow-hidden rounded-[12px] text-sm font-semibold text-white transition-all hover:brightness-110 disabled:opacity-40 disabled:pointer-events-none"
                 :disabled="!step1Complete"
@@ -475,8 +525,8 @@ function handleDone() {
                   {{ t('transfer.transferAmount') }}
                 </label>
                 <div
-                  class="relative flex h-10 items-center rounded-[12px] border bg-[#092a30] px-4 transition-colors"
-                  :class="transferAmount && Number(transferAmount) > 0 ? 'border-[#A3E5D9]' : 'border-[#002F35]'"
+                  class="relative flex h-10 items-center rounded-[12px] border bg-cnx-input-bg px-4 transition-colors"
+                  :class="transferAmount && Number(transferAmount) > 0 ? 'border-[#A3E5D9]' : 'border-cnx-card-border'"
                 >
                   <input
                     v-model="transferAmount"
@@ -493,7 +543,7 @@ function handleDone() {
             </div>
 
             <!-- Button section -->
-            <div class="flex flex-col-reverse md:flex-row md:justify-between gap-3 border-t border-[#002F35] p-4 md:p-6">
+            <div class="flex flex-col-reverse md:flex-row md:justify-between gap-3 border-t border-cnx-card-border p-4 md:p-6">
               <button
                 class="inline-flex h-10 w-full md:w-[210px] items-center justify-center rounded-[12px] border border-[#A3E5D9] text-sm font-semibold text-white transition-all hover:bg-white/5"
                 @click="goBack"
@@ -551,7 +601,7 @@ function handleDone() {
                   <div class="flex items-center justify-between">
                     <span class="text-sm text-white">{{ t('transfer.reviewReceivedAmount') || 'Received Amount' }}</span>
                     <span class="text-sm text-[#F1F2F4]">
-                      {{ transferPreview.calculatedAmount }} {{ transferPreview.calculatedCurrency || toAccount?.currency || '' }}
+                      {{ Number(transferPreview.calculatedAmount).toFixed(2) }} {{ transferPreview.calculatedCurrency || toAccount?.currency || 'USD' }}
                     </span>
                   </div>
                 </template>
@@ -562,7 +612,7 @@ function handleDone() {
             </div>
 
             <!-- Button section -->
-            <div class="flex flex-col-reverse md:flex-row md:justify-between gap-3 border-t border-[#002F35] p-4 md:p-6">
+            <div class="flex flex-col-reverse md:flex-row md:justify-between gap-3 border-t border-cnx-card-border p-4 md:p-6">
               <button
                 class="inline-flex h-10 w-full md:w-[210px] items-center justify-center rounded-[12px] border border-[#A3E5D9] text-sm font-semibold text-white transition-all hover:bg-white/5"
                 :disabled="submitting"
@@ -572,7 +622,7 @@ function handleDone() {
               </button>
               <button
                 class="relative flex h-10 w-full md:w-[210px] items-center justify-center overflow-hidden rounded-[12px] text-sm font-semibold text-white transition-all hover:brightness-110 disabled:opacity-50 disabled:pointer-events-none"
-                :disabled="submitting"
+                :disabled="submitting || (!transferPreview && !!submitError)"
                 @click="handleConfirm"
               >
                 <img src="~/assets/images/btn-primary-bg.png" alt="" class="pointer-events-none absolute inset-0 h-full w-full rounded-[12px] object-cover" />
@@ -610,7 +660,7 @@ function handleDone() {
           >
             <div
               v-if="showSuccess"
-              class="mx-4 w-full max-w-md rounded-[24px] md:rounded-[36px] border border-[#002F35] bg-[rgba(0,71,80,0.85)] p-6 md:p-8 text-center backdrop-blur-[17px]"
+              class="mx-4 w-full max-w-md rounded-[24px] md:rounded-[36px] border border-cnx-card-border bg-[rgba(0,71,80,0.85)] p-6 md:p-8 text-center backdrop-blur-[17px]"
             >
               <!-- Success icon -->
               <div class="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-cnx-primary-light/20">

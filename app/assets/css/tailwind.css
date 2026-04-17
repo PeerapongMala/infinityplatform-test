@@ -91,6 +91,15 @@ input::-ms-clear {
   --color-cnx-tab-active-start: #002f35;
   --color-cnx-tab-active-end: #1c6267;
 
+  /* Page Background Gradient */
+  --color-cnx-page-bg-start: #161616;
+  --color-cnx-page-bg-end: #05191d;
+
+  /* Common Component Colors */
+  --color-cnx-card-border: #002f35;
+  --color-cnx-card-bg: #092a30;
+  --color-cnx-input-bg: #092a30;
+
   /* Auth Page */
   --color-cnx-auth-card: rgba(0, 71, 80, 0.2);
   --color-cnx-auth-input-border: #002f35;

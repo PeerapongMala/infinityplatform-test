@@ -22,7 +22,7 @@ onMounted(() => {
 
 // Form state
 const code = ref('')
-const trustedDevice = ref(false)
+const trustedDevice = ref(true)
 const loading = ref(false)
 const formError = ref<string | null>(null)
 const codeError = ref('')

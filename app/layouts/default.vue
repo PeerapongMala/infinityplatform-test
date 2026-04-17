@@ -1,21 +1,43 @@
 <script setup lang="ts">
+import type { CustomAlertDefinition } from '~/types/api/custom-alert'
+import { createCustomAlertApi } from '~/services/api/custom-alert'
+
 const { isAuthenticated } = useAuth()
 const { user, initProfile } = useProfile()
 const { isCollapsed } = useSidebar()
+const { authFetch } = useAuthFetch()
 
 const isInitialized = ref(false)
+
+// Custom Alerts from API
+const customAlerts = ref<CustomAlertDefinition[]>([])
 
 watch(isAuthenticated, async (authenticated) => {
   if (authenticated && !isInitialized.value) {
     isInitialized.value = true
-    await initProfile().catch(() => {})
+    await initProfile().catch((e) => { console.error('[Layout] Failed to load profile:', e?.message) })
+    // Fetch custom alerts
+    try {
+      const api = createCustomAlertApi(authFetch)
+      customAlerts.value = await api.getAlerts()
+    }
+    catch {
+      // alerts not available — non-critical
+    }
   }
 }, { immediate: true })
 
 onMounted(async () => {
   if (isAuthenticated.value && !isInitialized.value) {
     isInitialized.value = true
-    await initProfile().catch(() => {})
+    await initProfile().catch((e) => { console.error('[Layout] Failed to load profile:', e?.message) })
+    try {
+      const api = createCustomAlertApi(authFetch)
+      customAlerts.value = await api.getAlerts()
+    }
+    catch {
+      // alerts not available — non-critical
+    }
   }
 })
 
@@ -41,6 +63,13 @@ const headerUserId = computed(() => {
     />
     <LayoutAppSidebar />
     <main class="ml-0 flex flex-1 flex-col px-0 pt-[64px] pb-0 transition-all duration-300" :class="isCollapsed ? 'md:ml-[68px]' : 'md:ml-[236px]'">
+      <!-- Custom Alerts from API -->
+      <div
+        v-for="alert in customAlerts"
+        :key="alert.id"
+        class="w-full bg-cnx-success/90 px-4 py-2 text-xs text-white"
+        v-html="alert.content"
+      />
       <slot />
     </main>
   </div>

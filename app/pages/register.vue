@@ -43,8 +43,8 @@ function devGoToStep(n: number) {
     email: 'dev@test.com',
     phone: '0812345678',
     phoneCode: '+66',
-    password: 'DevPass123!',
-    confirmPassword: 'DevPass123!',
+    password: useRuntimeConfig().public.devAuthPassword || 'Test1234!',
+    confirmPassword: useRuntimeConfig().public.devAuthPassword || 'Test1234!',
   })
 
   // PinCard checks for registrationToken — set a fake one

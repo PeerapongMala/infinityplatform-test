@@ -14,52 +14,81 @@ import bullImg from '~/assets/images/bull.png'
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend)
 
+const { t } = useI18n()
+
 type Period = 'weekly' | 'monthly'
 
-const activePeriod = ref<Period>('weekly')
+interface BiasData {
+  total_trades: number
+  buy_count: number
+  sell_count: number
+  buy_pct: number
+  sell_pct: number
+}
 
-// Behavioral Bias data
-const totalTrades = 506
-const bearTrades = 243
-const bullTrades = 263
-const bearPercent = ((bearTrades / totalTrades) * 100).toFixed(1)
-const bullPercent = ((bullTrades / totalTrades) * 100).toFixed(1)
+interface DayPnl {
+  label: string
+  pnl: number
+  is_positive: boolean
+}
 
-// Win/Lose Rate data
+interface DailyPnlData {
+  period: string
+  best_day: string
+  days: DayPnl[]
+}
+
 interface DayData {
   day: string
   amount: number
   isLoss: boolean
 }
 
-const weeklyData: DayData[] = [
-  { day: 'Mon', amount: 116, isLoss: false },
-  { day: 'Tue', amount: 89, isLoss: false },
-  { day: 'Wed', amount: 142, isLoss: false },
-  { day: 'Thu', amount: 116, isLoss: true },
-  { day: 'Fri', amount: 198, isLoss: false },
-  { day: 'Sat', amount: 67, isLoss: false },
-  { day: 'Sun', amount: 54, isLoss: false },
-]
+const { accessToken } = useAuth()
+const activePeriod = ref<Period>('weekly')
+const bias = ref<BiasData>({ total_trades: 0, buy_count: 0, sell_count: 0, buy_pct: 0, sell_pct: 0 })
+const dailyPnl = ref<Record<Period, DailyPnlData | null>>({ weekly: null, monthly: null })
 
-const monthlyData: DayData[] = [
-  { day: 'Mon', amount: 432, isLoss: false },
-  { day: 'Tue', amount: 318, isLoss: false },
-  { day: 'Wed', amount: 527, isLoss: false },
-  { day: 'Thu', amount: 289, isLoss: true },
-  { day: 'Fri', amount: 641, isLoss: false },
-  { day: 'Sat', amount: 178, isLoss: false },
-  { day: 'Sun', amount: 145, isLoss: false },
-]
+const fetchPerformance = async (period: Period) => {
+  if (!accessToken.value) return
+  if (dailyPnl.value[period]) return // already loaded
+  try {
+    const res = await $fetch<{ success: boolean; data: { bias: BiasData; daily_pnl: DailyPnlData } }>('/api/challenge/performance', {
+      headers: { Authorization: `Bearer ${accessToken.value}` },
+      params: { period },
+    })
+    if (res.success) {
+      bias.value = res.data.bias
+      dailyPnl.value[period] = res.data.daily_pnl
+    }
+  }
+  catch {
+    // API unavailable
+  }
+}
 
-const currentDayData = computed(() =>
-  activePeriod.value === 'weekly' ? weeklyData : monthlyData,
-)
+onMounted(() => fetchPerformance('weekly'))
+watch(activePeriod, (period) => fetchPerformance(period))
+
+const totalTrades = computed(() => bias.value.total_trades)
+const bearTrades = computed(() => bias.value.sell_count)
+const bullTrades = computed(() => bias.value.buy_count)
+const bearPercent = computed(() => bias.value.sell_pct.toFixed(1))
+const bullPercent = computed(() => bias.value.buy_pct.toFixed(1))
+
+const currentDayData = computed<DayData[]>(() => {
+  const pnl = dailyPnl.value[activePeriod.value]
+  if (!pnl?.days) return []
+  return pnl.days.map(d => ({
+    day: d.label,
+    amount: Math.abs(d.pnl),
+    isLoss: !d.is_positive,
+  }))
+})
 
 const bestDay = computed(() => {
-  const data = currentDayData.value
-  const best = data.reduce((a, b) => (a.amount > b.amount && !a.isLoss ? a : b))
-  return best.day
+  const pnl = dailyPnl.value[activePeriod.value]
+  return pnl?.best_day || '-'
 })
 
 // Create gradient colors for each bar
@@ -115,7 +144,7 @@ const barChartOptions = computed<ChartOptions<'bar'>>(() => ({
       callbacks: {
         label: (context) => {
           const dayData = currentDayData.value[context.dataIndex]
-          const prefix = dayData.isLoss ? '-' : ''
+          const prefix = dayData?.isLoss ? '-' : ''
           return ` ${prefix}$${context.parsed.y}`
         },
       },
@@ -161,9 +190,9 @@ const amountLabelPlugin = {
 
     meta.data.forEach((bar, index) => {
       const dayData = currentDayData.value[index]
-      const value = dataset.data[index] as number
-      const prefix = dayData.isLoss ? '-$' : '$'
-      ctx.fillStyle = dayData.isLoss ? '#ef4444' : '#A3E5D9'
+      const value = dataset?.data[index] as number
+      const prefix = dayData?.isLoss ? '-$' : '$'
+      ctx.fillStyle = dayData?.isLoss ? '#ef4444' : '#A3E5D9'
       ctx.fillText(`${prefix}${value}`, bar.x, bar.y - 6)
     })
 
@@ -173,46 +202,46 @@ const amountLabelPlugin = {
 </script>
 
 <template>
-  <div class="flex flex-col md:flex-row gap-6">
+  <div class="flex flex-col md:flex-row gap-4 md:gap-6 min-w-0">
     <!-- Left Card: Behavioral Bias -->
     <div
-      class="bg-gradient-to-b from-[rgba(163,229,217,0.3)] to-[rgba(26,94,99,0.3)] border border-[#002f35] rounded-2xl p-6 flex-1"
+      class="bg-gradient-to-b from-[rgba(163,229,217,0.3)] to-[rgba(26,94,99,0.3)] border border-cnx-card-border rounded-2xl p-3 sm:p-4 md:p-6 flex-1 min-w-0"
     >
       <!-- Header -->
       <div class="flex items-center justify-between mb-6">
         <div class="flex items-center gap-2">
           <span class="size-2 rounded-full bg-[#35BEAD]" />
-          <span class="text-white text-xs">Behavioral Bias</span>
+          <span class="text-white text-xs">{{ t('dashboard.behavioralBias') }}</span>
         </div>
         <span class="text-white text-xs">
-          Total Trades : <span class="font-semibold">{{ totalTrades }}</span>
+          {{ t('dashboard.totalTrades') }} <span class="font-semibold">{{ totalTrades }}</span>
         </span>
       </div>
 
       <!-- Bear or Bull -->
       <div class="flex items-center justify-between mb-6">
         <!-- Bear image -->
-        <div class="w-[145px] h-[77px] flex items-center justify-center">
+        <div class="w-[80px] h-[60px] sm:w-[100px] sm:h-[70px] md:w-[145px] md:h-[77px] flex items-center justify-center">
           <img
             :src="bearImg"
             alt="Bear"
-            class="h-[77px] w-[104px] object-contain -scale-x-100"
+            class="h-full w-full object-contain -scale-x-100"
           />
         </div>
 
         <!-- Text -->
-        <div class="flex items-center gap-2">
-          <span class="text-white text-2xl font-semibold leading-7">BEAR</span>
-          <span class="text-cnx-gray text-sm">or</span>
-          <span class="text-white text-2xl font-semibold leading-7">BULL</span>
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <span class="text-white text-lg sm:text-xl md:text-2xl font-semibold leading-7">{{ t('dashboard.bear') }}</span>
+          <span class="text-cnx-gray text-xs sm:text-sm">{{ t('dashboard.or') }}</span>
+          <span class="text-white text-lg sm:text-xl md:text-2xl font-semibold leading-7">{{ t('dashboard.bull') }}</span>
         </div>
 
         <!-- Bull image -->
-        <div class="w-[145px] h-[87px] flex items-center justify-center">
+        <div class="w-[80px] h-[65px] sm:w-[100px] sm:h-[77px] md:w-[145px] md:h-[87px] flex items-center justify-center">
           <img
             :src="bullImg"
             alt="Bull"
-            class="h-[82px] w-[137px] object-contain"
+            class="h-full w-full object-contain"
           />
         </div>
       </div>
@@ -242,7 +271,7 @@ const amountLabelPlugin = {
 
     <!-- Right Card: Win/Lose Rate -->
     <div
-      class="bg-gradient-to-b from-[rgba(163,229,217,0.3)] to-[rgba(26,94,99,0.3)] border border-[#002f35] rounded-2xl p-6 flex-1"
+      class="bg-gradient-to-b from-[rgba(163,229,217,0.3)] to-[rgba(26,94,99,0.3)] border border-cnx-card-border rounded-2xl p-3 sm:p-4 md:p-6 flex-1 min-w-0 overflow-hidden"
     >
       <!-- Header -->
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4">
@@ -257,7 +286,7 @@ const amountLabelPlugin = {
             ]"
             @click="activePeriod = 'weekly'"
           >
-            Weekly
+            {{ t('dashboard.weekly') }}
           </button>
           <button
             :class="[
@@ -268,23 +297,23 @@ const amountLabelPlugin = {
             ]"
             @click="activePeriod = 'monthly'"
           >
-            Monthly
+            {{ t('dashboard.monthly') }}
           </button>
         </div>
 
         <!-- Best Day + Legend -->
         <div class="flex items-center gap-4">
           <span class="text-white text-xs">
-            Best Day : <span class="font-semibold">{{ bestDay }}</span>
+            {{ t('dashboard.bestDay') }} <span class="font-semibold">{{ bestDay }}</span>
           </span>
           <div class="flex items-center gap-3">
             <div class="flex items-center gap-1.5">
               <span class="size-2 rounded-full bg-[#35BEAD]" />
-              <span class="text-white text-xs">Win rate</span>
+              <span class="text-white text-xs">{{ t('dashboard.winRate') }}</span>
             </div>
             <div class="flex items-center gap-1.5">
               <span class="size-2 rounded-full bg-[#998442]" />
-              <span class="text-white text-xs">Lose rate</span>
+              <span class="text-white text-xs">{{ t('dashboard.loseRate') }}</span>
             </div>
           </div>
         </div>

@@ -1,9 +1,22 @@
 <script setup lang="ts">
-import { ShieldCheck, Lock, X, Copy, Check } from 'lucide-vue-next'
+import { ShieldCheck, Lock, X, Copy, Check, Bell } from 'lucide-vue-next'
 import { profileApi } from '~/services/api/profile'
 
-const { user, fetchProfileExtended } = useProfile()
+const { t } = useI18n()
+const { user, fetchProfileExtended, toggleSmsNotification } = useProfile()
 const { accessToken } = useAuth()
+
+// SMS Notifications feature flag
+const config = useRuntimeConfig()
+const showSmsCard = computed(() => String(config.public.featureSmsNotifications) === 'true')
+const smsEnabled = computed(() => user.value?.smsNotificationEnabled ?? false)
+const smsToggling = ref(false)
+
+async function handleSmsToggle() {
+  smsToggling.value = true
+  await toggleSmsNotification(!smsEnabled.value)
+  smsToggling.value = false
+}
 
 // State
 const showEnableModal = ref(false)
@@ -13,7 +26,7 @@ const code = ref('')
 const loading = ref(false)
 const error = ref<string | null>(null)
 const copied = ref(false)
-const codeRefs = ref<HTMLInputElement[]>([])
+const codeRefs = ref<any[]>([])
 const codeBoxes = ref(['', '', '', '', '', ''])
 const enableSuccess = ref(false)
 const showSuccessPopup = ref(false)
@@ -38,7 +51,7 @@ const openEnableModal = async () => {
   }
   catch (e: any) {
     console.error('2FA QR error:', e)
-    error.value = e?.data?.message || e?.message || 'Failed to generate QR code'
+    error.value = t('common.genericError')
   }
   finally {
     loading.value = false
@@ -112,25 +125,8 @@ const submitCode = async () => {
     closeModal()
     showSuccessPopup.value = true
   }
-  catch (e: any) {
-    const data = e?.data
-    if (data?.errors) {
-      if (Array.isArray(data.errors)) error.value = data.errors[0] || data.message || 'Invalid code'
-      else if (data.errors?.children) {
-        const children = data.errors.children
-        for (const field in children) {
-          if (children[field]?.errors?.[0]) {
-            error.value = children[field].errors[0]
-            break
-          }
-        }
-        if (!error.value) error.value = data.message || 'Invalid code'
-      }
-      else error.value = data.message || 'Invalid code'
-    }
-    else {
-      error.value = data?.message || e?.message || 'Failed to enable 2FA'
-    }
+  catch {
+    error.value = t('common.genericError')
   }
   finally {
     loading.value = false
@@ -149,6 +145,9 @@ const clearTrustedDevices = async () => {
       method: 'PATCH',
       headers: { Authorization: `Bearer ${accessToken.value}` },
     })
+    // Also clear the local trusted device cookie
+    const trustedCookie = useCookie('cnx:trustedDevice')
+    trustedCookie.value = null
     clearDevicesSuccess.value = true
     setTimeout(() => { clearDevicesSuccess.value = false }, 3000)
   }
@@ -163,7 +162,7 @@ const clearTrustedDevices = async () => {
 // Disable modal state
 const showDisableModal = ref(false)
 const disableCodeBoxes = ref(['', '', '', ''])
-const disableCodeRefs = ref<HTMLInputElement[]>([])
+const disableCodeRefs = ref<any[]>([])
 const disableLoading = ref(false)
 const disableError = ref<string | null>(null)
 const disableSuccess = ref(false)
@@ -192,8 +191,8 @@ const openDisableModal = async () => {
     })
     disablePinSent.value = true
   }
-  catch (e: any) {
-    disableError.value = e?.data?.message || 'Failed to send PIN to email'
+  catch {
+    disableError.value = t('common.genericError')
   }
   finally {
     disablePinSending.value = false
@@ -248,25 +247,8 @@ const submitDisableCode = async () => {
     await fetchProfileExtended().catch(() => {})
     disableSuccess.value = true
   }
-  catch (e: any) {
-    const data = e?.data
-    if (data?.errors) {
-      if (Array.isArray(data.errors)) disableError.value = data.errors[0] || data.message || 'Invalid code'
-      else if (data.errors?.children) {
-        const children = data.errors.children
-        for (const field in children) {
-          if (children[field]?.errors?.[0]) {
-            disableError.value = children[field].errors[0]
-            break
-          }
-        }
-        if (!disableError.value) disableError.value = data.message || 'Invalid code'
-      }
-      else disableError.value = data.message || 'Invalid code'
-    }
-    else {
-      disableError.value = data?.message || e?.message || 'Failed to disable 2FA'
-    }
+  catch {
+    disableError.value = t('common.genericError')
   }
   finally {
     disableLoading.value = false
@@ -288,10 +270,36 @@ onUnmounted(() => {
   <div class="flex flex-col gap-6">
     <!-- Title -->
     <h2 class="text-lg font-bold uppercase tracking-wide text-white">
-      Two-Factor Authentication
+      {{ t('twoFactor.securityTitle') }}
     </h2>
 
-    <!-- Status Card -->
+    <!-- SMS Notifications Card -->
+    <div v-if="showSmsCard" class="rounded-2xl border border-white/10 bg-[#0D2B31] p-6">
+      <div class="flex flex-col items-center text-center gap-4 md:flex-row md:items-center md:justify-between md:text-left md:gap-0">
+        <div class="flex flex-col items-center gap-3 md:flex-row md:items-center md:gap-4">
+          <div class="flex size-12 items-center justify-center rounded-full border border-white/10 bg-white/5">
+            <Bell class="size-6" :class="smsEnabled ? 'text-cnx-success' : 'text-cnx-teal'" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <span class="text-sm font-semibold text-white">
+              {{ smsEnabled ? t('twoFactor.smsEnabled') : t('twoFactor.smsNotEnabled') }}
+            </span>
+            <span class="text-xs text-cnx-gray-light">{{ t('twoFactor.smsDescription') }}</span>
+          </div>
+        </div>
+
+        <button
+          class="flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#1a4a4e] to-[#0f3538] px-6 py-2 text-sm font-semibold text-white transition-all hover:brightness-110"
+          :disabled="smsToggling"
+          @click="handleSmsToggle"
+        >
+          <Bell class="size-3.5" />
+          {{ smsToggling ? '...' : smsEnabled ? t('twoFactor.smsDisable') : t('twoFactor.smsEnable') }}
+        </button>
+      </div>
+    </div>
+
+    <!-- 2FA Status Card -->
     <div class="rounded-2xl border border-white/10 bg-[#0D2B31] p-6">
       <div class="flex flex-col items-center text-center gap-4 md:flex-row md:items-center md:justify-between md:text-left md:gap-0">
         <div class="flex flex-col items-center gap-3 md:flex-row md:items-center md:gap-4">
@@ -300,9 +308,9 @@ onUnmounted(() => {
           </div>
           <div class="flex flex-col gap-1">
             <span class="text-sm font-semibold text-white">
-              {{ is2FAEnabled ? 'Two-factor authentication is enabled.' : 'Two-factor authentication is not enabled.' }}
+              {{ is2FAEnabled ? t('twoFactor.enabled') : t('twoFactor.disabled') }}
             </span>
-            <span class="text-xs text-cnx-gray-light">via Google Authenticator</span>
+            <span class="text-xs text-cnx-gray-light">{{ t('twoFactor.viaGoogleAuth') }}</span>
           </div>
         </div>
 
@@ -313,7 +321,7 @@ onUnmounted(() => {
           @click="openEnableModal"
         >
           <Lock class="size-3.5" />
-          Enable
+          {{ t('twoFactor.enableButton') }}
         </button>
 
         <!-- Disable + Clear Trusted Devices (when enabled) -->
@@ -323,7 +331,7 @@ onUnmounted(() => {
             @click="openDisableModal"
           >
             <Lock class="size-3.5" />
-            Disable
+            {{ t('twoFactor.disableButton') }}
           </button>
           <button
             class="rounded-full bg-gradient-to-r from-cnx-teal/30 to-cnx-teal/10 p-px transition-all hover:from-cnx-teal/50 hover:to-cnx-teal/20 disabled:opacity-40 order-2 md:order-1"
@@ -331,25 +339,25 @@ onUnmounted(() => {
             @click="clearTrustedDevices"
           >
             <span class="flex items-center gap-1.5 rounded-full bg-[#0D2B31] px-5 py-2 text-sm font-semibold text-white">
-              {{ clearDevicesSuccess ? 'Cleared!' : clearingDevices ? 'Clearing...' : 'Clear trusted devices' }}
+              {{ clearDevicesSuccess ? t('twoFactor.cleared') : clearingDevices ? t('twoFactor.clearing') : t('twoFactor.clearTrustedDevices') }}
             </span>
           </button>
         </div>
 
         <!-- "What is 2FA?" link -->
         <a href="#" class="text-xs text-cnx-teal hover:text-cnx-primary-light transition-colors md:hidden">
-          What is two-factor authentication?
+          {{ t('twoFactor.whatIs2fa') }}
         </a>
       </div>
       <!-- "What is 2FA?" link — desktop (inside text group) -->
       <a href="#" class="hidden md:inline-block mt-1 ml-16 text-xs text-cnx-teal hover:text-cnx-primary-light transition-colors">
-        What is two-factor authentication?
+        {{ t('twoFactor.whatIs2fa') }}
       </a>
     </div>
 
     <!-- Google Authenticator Download -->
     <div class="flex flex-col items-center gap-3">
-      <span class="text-xs font-semibold uppercase tracking-wider text-cnx-gray-light">Google Authenticator</span>
+      <span class="text-xs font-semibold uppercase tracking-wider text-cnx-gray-light">{{ t('twoFactor.googleAuthenticator') }}</span>
       <div class="flex gap-3">
         <!-- Google Play -->
         <a
@@ -379,8 +387,8 @@ onUnmounted(() => {
             </defs>
           </svg>
           <div class="text-left">
-            <div class="text-[9px] leading-tight text-white/70">Get it on</div>
-            <div class="text-sm font-semibold leading-tight text-white">Google Play</div>
+            <div class="text-[9px] leading-tight text-white/70">{{ t('twoFactor.getItOn') }}</div>
+            <div class="text-sm font-semibold leading-tight text-white">{{ t('twoFactor.googlePlay') }}</div>
           </div>
         </a>
 
@@ -395,8 +403,8 @@ onUnmounted(() => {
             <path d="M14.677 10.557c-.022-2.37 1.938-3.516 2.026-3.572-1.105-1.616-2.824-1.837-3.43-1.858-1.454-.148-2.847.857-3.585.857-.738 0-1.872-.836-3.078-.814-1.58.023-3.034.924-3.845 2.34-1.641 2.847-.419 7.07 1.178 9.381.784 1.13 1.718 2.396 2.94 2.35 1.183-.047 1.627-.762 3.054-.762 1.427 0 1.827.762 3.078.738 1.272-.023 2.074-1.152 2.849-2.289.9-1.31 1.27-2.58 1.292-2.647-.028-.013-2.474-.95-2.479-3.724zM12.33 3.48c.65-.787 1.087-1.878.968-2.969-.937.038-2.069.624-2.74 1.41-.602.695-1.128 1.808-.986 2.875 1.044.08 2.109-.53 2.758-1.316z" fill="white"/>
           </svg>
           <div class="text-left">
-            <div class="text-[9px] leading-tight text-white/70">Download on the</div>
-            <div class="text-sm font-semibold leading-tight text-white">App Store</div>
+            <div class="text-[9px] leading-tight text-white/70">{{ t('twoFactor.downloadOnThe') }}</div>
+            <div class="text-sm font-semibold leading-tight text-white">{{ t('twoFactor.appStore') }}</div>
           </div>
         </a>
       </div>
@@ -425,7 +433,7 @@ onUnmounted(() => {
           <!-- Header -->
           <div class="flex items-center justify-between mb-5 md:mb-6">
             <h3 class="text-sm md:text-base font-semibold uppercase tracking-wide text-cnx-primary-light">
-              Two-Factor Authentication
+              {{ t('twoFactor.heading') }}
             </h3>
             <button class="text-cnx-gray-light hover:text-white/70 transition-colors" @click="closeModal">
               <X class="size-5" />
@@ -434,15 +442,14 @@ onUnmounted(() => {
 
           <!-- Loading -->
           <div v-if="loading && !qrCodeUrl" class="flex items-center justify-center py-12">
-            <span class="text-sm text-cnx-gray-light">Loading...</span>
+            <span class="text-sm text-cnx-gray-light">{{ t('common.loading') }}</span>
           </div>
 
           <!-- Content -->
           <template v-else>
             <!-- Description -->
             <p class="text-center text-xs md:text-sm text-cnx-gray-light mb-5 md:mb-6">
-              Scan the QR-Code with Google Authenticator<br>
-              and enter the code below.
+              {{ t('twoFactor.scanQrDescription') }}
             </p>
 
             <!-- QR Code -->
@@ -460,7 +467,7 @@ onUnmounted(() => {
 
             <!-- Secret Key -->
             <div class="mb-5 md:mb-6 rounded-[12px] p-px bg-[linear-gradient(to_right,rgba(0,47,53,1)_0%,rgba(163,229,217,0.2)_50%,rgba(0,47,53,1)_100%)]">
-              <div class="flex items-center justify-between rounded-[11px] bg-[#092a30] px-3 md:px-4 py-3">
+              <div class="flex items-center justify-between rounded-[11px] bg-cnx-input-bg px-3 md:px-4 py-3">
                 <span class="text-[10px] md:text-xs font-medium text-white/80 break-all mr-2 md:mr-3">{{ secret }}</span>
                 <button
                   class="shrink-0 flex items-center gap-1 text-xs font-medium text-cnx-teal hover:text-cnx-primary-light transition-colors"
@@ -468,19 +475,19 @@ onUnmounted(() => {
                 >
                   <Check v-if="copied" class="size-4" />
                   <Copy v-else class="size-4" />
-                  {{ copied ? 'Copied' : 'Copy' }}
+                  {{ copied ? t('twoFactor.copied') : t('twoFactor.copy') }}
                 </button>
               </div>
             </div>
 
             <!-- Enter Code -->
             <div class="flex flex-col items-center gap-3 md:gap-4">
-              <span class="text-sm text-cnx-gray-light">Enter code</span>
+              <span class="text-sm text-cnx-gray-light">{{ t('twoFactor.enterCode') }}</span>
               <div class="flex gap-2 md:gap-3">
                 <input
                   v-for="(_, i) in 6"
                   :key="i"
-                  :ref="(el) => { if (el) codeRefs[i] = el as HTMLInputElement }"
+                  :ref="(el: any) => { if (el) codeRefs[i] = el as HTMLInputElement }"
                   type="text"
                   inputmode="numeric"
                   maxlength="1"
@@ -505,7 +512,7 @@ onUnmounted(() => {
               :disabled="!isCodeComplete || loading"
               @click="submitCode"
             >
-              {{ loading ? 'Verifying...' : 'Confirm' }}
+              {{ loading ? t('twoFactor.verifying') : t('twoFactor.confirm') }}
             </button>
           </template>
         </div>
@@ -531,9 +538,9 @@ onUnmounted(() => {
         <div class="mx-4 w-full max-w-[420px] rounded-2xl bg-gradient-to-br from-[#0d2a2e] to-[#071a1e] py-8 md:py-12 px-6 flex flex-col items-center gap-4">
           <Lock class="size-10 text-cnx-teal" />
           <h3 class="text-xl font-bold text-white text-center leading-snug">
-            Two-factor authentication<br>is enabled
+            {{ t('twoFactor.enabledTitle') }}
           </h3>
-          <span class="text-sm text-cnx-gray-light">via Google-Authenticator</span>
+          <span class="text-sm text-cnx-gray-light">{{ t('twoFactor.viaGoogleAuth') }}</span>
         </div>
       </div>
     </Transition>
@@ -561,7 +568,7 @@ onUnmounted(() => {
           <!-- Header -->
           <div class="flex items-center justify-between mb-5 md:mb-6">
             <h3 class="text-sm md:text-base font-semibold uppercase tracking-wide text-cnx-primary-light">
-              Disable Two-Factor Authentication
+              {{ t('twoFactor.disableHeading') }}
             </h3>
             <button class="text-cnx-gray-light hover:text-white/70 transition-colors" @click="closeDisableModal">
               <X class="size-5" />
@@ -573,15 +580,15 @@ onUnmounted(() => {
             <div class="flex size-16 items-center justify-center rounded-full border-2 border-cnx-warning">
               <ShieldCheck class="size-8 text-cnx-warning" />
             </div>
-            <h4 class="text-lg font-bold uppercase tracking-wide text-white">2FA DISABLED</h4>
+            <h4 class="text-lg font-bold uppercase tracking-wide text-white">{{ t('twoFactor.disabledTitle') }}</h4>
             <p class="text-sm text-cnx-gray-light text-center">
-              Two-factor authentication has been disabled.
+              {{ t('twoFactor.disabledMessage') }}
             </p>
             <button
               class="mt-2 w-full rounded-full bg-gradient-to-b from-cnx-login-btn-start to-cnx-login-btn-end py-3 text-sm font-semibold text-white transition-all hover:brightness-110"
               @click="closeDisableModal"
             >
-              Done
+              {{ t('twoFactor.done') }}
             </button>
           </div>
 
@@ -589,25 +596,24 @@ onUnmounted(() => {
           <template v-else-if="disablePinSending">
             <div class="flex flex-col items-center gap-4 py-6">
               <div class="size-8 animate-spin rounded-full border-2 border-cnx-teal border-t-transparent" />
-              <p class="text-sm text-cnx-gray-light">Sending PIN to your email...</p>
+              <p class="text-sm text-cnx-gray-light">{{ t('twoFactor.sendingPin') }}</p>
             </div>
           </template>
 
           <!-- Content -->
           <template v-else>
             <p class="text-center text-xs md:text-sm text-cnx-gray-light mb-5 md:mb-6">
-              Enter the PIN code sent to your email<br>
-              to disable two-factor authentication.
+              {{ t('twoFactor.disableDescription') }}
             </p>
 
             <!-- Enter PIN Code -->
             <div class="flex flex-col items-center gap-3 md:gap-4">
-              <span class="text-sm text-cnx-gray-light">Enter PIN</span>
+              <span class="text-sm text-cnx-gray-light">{{ t('twoFactor.enterPin') }}</span>
               <div class="flex gap-2 md:gap-3">
                 <input
                   v-for="(_, i) in 4"
                   :key="i"
-                  :ref="(el) => { if (el) disableCodeRefs[i] = el as HTMLInputElement }"
+                  :ref="(el: any) => { if (el) disableCodeRefs[i] = el as HTMLInputElement }"
                   type="text"
                   maxlength="1"
                   :value="disableCodeBoxes[i]"
@@ -631,7 +637,7 @@ onUnmounted(() => {
               :disabled="!isDisableCodeComplete || disableLoading"
               @click="submitDisableCode"
             >
-              {{ disableLoading ? 'Verifying...' : 'Disable 2FA' }}
+              {{ disableLoading ? t('twoFactor.verifying') : t('twoFactor.disable2fa') }}
             </button>
           </template>
         </div>

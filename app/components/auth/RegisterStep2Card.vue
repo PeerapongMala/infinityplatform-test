@@ -34,7 +34,7 @@ async function handleConfirm() {
 
   try {
     // sendPin may fail if backend auto-sends PIN during registration
-    try { await sendPin() } catch (e) { console.warn('sendPin failed, PIN may have been sent automatically:', e) }
+    try { await sendPin() } catch { /* PIN may have been sent automatically */ }
     emit('confirm')
   } catch (err: any) {
     errorMessage.value = err?.data?.message || err?.message || t('register.registerError')
@@ -69,10 +69,9 @@ async function handleConfirm() {
             class="mt-0.5 size-5 shrink-0 rounded-[6px] border-cnx-primary-light data-[state=checked]:bg-cnx-primary-light data-[state=checked]:border-cnx-primary-light data-[state=checked]:text-cnx-primary-dark"
           />
           <span class="text-sm text-white leading-[18px]">
-            I confirm that I have read and agree to the
-            <a href="#" class="text-cnx-primary-light font-medium underline">Terms of Service</a> and
-            <a href="#" class="text-cnx-primary-light font-medium underline">Services Agreement</a>. 
-           
+            {{ t('register.agreement.seyTerms') }}
+            <a href="#" class="text-cnx-primary-light font-medium underline">{{ t('register.agreement.termsOfService') }}</a> {{ t('register.agreement.and') }}
+            <a href="#" class="text-cnx-primary-light font-medium underline">{{ t('register.agreement.servicesAgreement') }}</a>
           </span>
         </div>
         <div class="flex gap-4 items-start">
@@ -82,10 +81,10 @@ async function handleConfirm() {
             class="mt-0.5 size-5 shrink-0 rounded-[6px] border-cnx-primary-light data-[state=checked]:bg-cnx-primary-light data-[state=checked]:border-cnx-primary-light data-[state=checked]:text-cnx-primary-dark"
           />
           <span class="text-sm text-white leading-[18px]">
-            I acknowledge and accept the
-            <a href="#" class="text-cnx-primary-light font-medium underline">Privacy Policy</a>,
-            <a href="#" class="text-cnx-primary-light font-medium underline">Confidentiality Policy</a> and
-            <a href="#" class="text-cnx-primary-light font-medium underline">Conflicts of Interest Policy</a>.
+            {{ t('register.agreement.seyPrivacy') }}
+            <a href="#" class="text-cnx-primary-light font-medium underline">{{ t('register.agreement.privacyPolicy') }}</a>,
+            <a href="#" class="text-cnx-primary-light font-medium underline">{{ t('register.agreement.confidentialityPolicy') }}</a> {{ t('register.agreement.and') }}
+            <a href="#" class="text-cnx-primary-light font-medium underline">{{ t('register.agreement.conflictsPolicy') }}</a>
           </span>
         </div>
         <div class="flex gap-4 items-start">
@@ -95,8 +94,8 @@ async function handleConfirm() {
             class="mt-0.5 size-5 shrink-0 rounded-[6px] border-cnx-primary-light data-[state=checked]:bg-cnx-primary-light data-[state=checked]:border-cnx-primary-light data-[state=checked]:text-cnx-primary-dark"
           />
           <span class="text-sm text-white leading-[18px]">
-             I confirm that I have read and understood the 
-            <a href="#" class="text-cnx-primary-light font-medium underline">Complaint Handling Policy</a>.
+            {{ t('register.agreement.seyComplaint') }}
+            <a href="#" class="text-cnx-primary-light font-medium underline">{{ t('register.agreement.complaintPolicy') }}</a>
           </span>
         </div>
       </template>
@@ -110,12 +109,12 @@ async function handleConfirm() {
             class="mt-0.5 size-5 shrink-0 rounded-[6px] border-cnx-primary-light data-[state=checked]:bg-cnx-primary-light data-[state=checked]:border-cnx-primary-light data-[state=checked]:text-cnx-primary-dark"
           />
           <span class="text-sm text-white leading-[18px] text-justify">
-            I confirm that I have read and agree to the
-            <a href="#" class="text-cnx-primary-light font-medium underline">Terms of Service</a>,
-            <a href="#" class="text-cnx-primary-light font-medium underline">Legal Notices</a>,
-            <a href="#" class="text-cnx-primary-light font-medium underline">Copyright Notice</a>,
-            <a href="#" class="text-cnx-primary-light font-medium underline">Privacy &amp; Cookie Policy</a>, and
-            <a href="#" class="text-cnx-primary-light font-medium underline">AML/CTF/KYC Policy</a>.
+            {{ t('register.agreement.svgTerms') }}
+            <a href="#" class="text-cnx-primary-light font-medium underline">{{ t('register.agreement.termsOfService') }}</a>,
+            <a href="#" class="text-cnx-primary-light font-medium underline">{{ t('register.agreement.legalNotices') }}</a>,
+            <a href="#" class="text-cnx-primary-light font-medium underline">{{ t('register.agreement.copyrightNotice') }}</a>,
+            <a href="#" class="text-cnx-primary-light font-medium underline">{{ t('register.agreement.privacyCookiePolicy') }}</a>{{ t('register.agreement.commaAnd') }}
+            <a href="#" class="text-cnx-primary-light font-medium underline">{{ t('register.agreement.amlPolicy') }}</a>
           </span>
         </div>
         <div class="flex gap-4 items-start">
@@ -125,9 +124,9 @@ async function handleConfirm() {
             class="mt-0.5 size-5 shrink-0 rounded-[6px] border-cnx-primary-light data-[state=checked]:bg-cnx-primary-light data-[state=checked]:border-cnx-primary-light data-[state=checked]:text-cnx-primary-dark"
           />
           <span class="text-sm text-white leading-[18px] text-justify">
-             I acknowledge and accept the terms related to promotions and campaigns.
-            <a href="#" class="text-cnx-primary-light font-medium underline">First Deposit Bonus 40% 2026</a>,
-            <a href="#" class="text-cnx-primary-light font-medium underline">Stack Up Point 2026</a>.
+            {{ t('register.agreement.svgPromotions') }}
+            <a href="#" class="text-cnx-primary-light font-medium underline">{{ t('register.agreement.firstDepositBonus') }}</a>,
+            <a href="#" class="text-cnx-primary-light font-medium underline">{{ t('register.agreement.stackUpPoint') }}</a>
           </span>
         </div>
         <div class="flex gap-4 items-start">
@@ -136,9 +135,9 @@ async function handleConfirm() {
             :disabled="loading"
             class="mt-0.5 size-5 shrink-0 rounded-[6px] border-cnx-primary-light data-[state=checked]:bg-cnx-primary-light data-[state=checked]:border-cnx-primary-light data-[state=checked]:text-cnx-primary-dark"
           />
-          <span class="text-sm text-white leading-[18px] text-justify">
-            I confirm that I have read and understood the regulatory and jurisdictional disclaimer.
-The Company does not intend to display its website, provide services, or offer its products to people in countries where doing so would violate their national regulatory framework. When a user accesses our Online trading Facility, such as our website, trading platforms and others, from a country with or without prohibited access to this website, it is the user's responsibility to use the Online trading Facility under his/her local laws or regulations. By clicking “Continue" to enter this website, you confirm that you have read and understood this notification and you are visiting this website and Connext L.L.C on your own initiative, without any support and/or encouragement from Connext L.L.C.
+          <span class=”text-sm text-white leading-[18px] text-justify”>
+            {{ t('register.agreement.svgDisclaimer') }}
+            {{ t('register.agreement.disclaimerText') }}
           </span>
         </div>
       </template>
